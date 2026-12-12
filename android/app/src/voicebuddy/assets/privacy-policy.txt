@@ -1,0 +1,38 @@
+VoiceBuddy for Android
+Last updated December 23, 2026
+
+VoiceBuddy has no account of its own, no ads, no tracking and no analytics. What you type stays on your phone. What you dictate goes only where you choose in Settings › Dictation › Speech.
+
+VoiceBuddy Cloud
+Setting it up registers a random identity for this phone. VoiceBuddy reads no hardware identifier. When you dictate, the service named in Settings › Dictation › Speech receives the audio and your voice options over an encrypted connection and returns the text. With a configuration file of your own, that file names the service.
+
+GPT
+GPT uses your own ChatGPT account. You sign in on OpenAI's website; VoiceBuddy keeps the sign-in encrypted on this phone, never in a backup, and Sign out deletes it. With each dictation, OpenAI receives the audio, your style and prompts, your custom words and any Buddy rules you keep, under OpenAI's privacy policy. With Live words on and VoiceBuddy Cloud set up, the audio also goes to VoiceBuddy Cloud, to show words as you speak. If you have signed in and VoiceBuddy Cloud can't finish a dictation, that dictation goes to OpenAI instead, unless you turn off Fall back to GPT.
+
+On this phone
+With On this phone chosen, speech becomes text on the phone and the audio goes nowhere.
+
+Dictation
+The microphone is on only while you dictate. VoiceBuddy holds the audio in memory until the text is ready and saves neither. The app you dictate into handles the text under its own policy. If you turn on Answer apps' speech requests or Speech recognizer for apps in Labs, an app that asks Android for voice input gets the text the same way.
+
+Typing
+In ordinary text fields, VoiceBuddy uses nearby text and your taps to suggest words and correct spelling, on the phone. It keeps no keystroke log. In password fields it types literally, without suggestions or dictation.
+
+Downloads and updates
+If you choose On this phone, VoiceBuddy downloads its speech model from Hugging Face (190 MB). Faster English dictation, in Labs, downloads a second one (135 MB). The download from voicebuddy.jyu.app checks dl.voicebuddy.jyu.app for a new version when you open the app, and at most once a day from the keyboard unless you turn that off. These requests carry nothing about you; like any request, they show the server your IP address.
+
+What stays on your phone
+VoiceBuddy saves your settings, prompts, Buddy rules and downloaded models in private app storage. If you undo an autocorrection, it keeps a count against a hash of that word pair, never the words.
+
+Some Labs features save more, only after you turn them on, and never send it:
+• Learn from my fixes keeps the word pairs you corrected after dictating.
+• Adaptive touch keeps the average place your taps land on each key.
+• Looser fast taps keeps one number.
+• Pick the English model for this phone keeps how long recent dictations took.
+• Clipboard history keeps the last 20 texts you copied, for an hour unless pinned, and skips what apps mark as sensitive.
+• SwiftKey words keeps the words in a file you import.
+• Learn new words adds words to Android's personal dictionary, which other keyboards can read.
+Privacy, in Settings, says how to delete each one. Uninstalling VoiceBuddy removes everything except the words in Android's personal dictionary.
+
+Contact
+Ask at https://github.com/junyudev/superhex/issues. To report a security problem privately, use https://github.com/junyudev/superhex/security/advisories/new.

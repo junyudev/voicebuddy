@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=VoiceBuddy
+Comment=Local voice dictation
+Exec=@HEX_BIN@
+Icon=app.jyu.voicebuddy
+Terminal=false
+Categories=Utility;Accessibility;
+StartupNotify=true
+StartupWMClass=app.jyu.voicebuddy
+Actions=quit;
+
+[Desktop Action quit]
+Name=Quit VoiceBuddy
+Exec=@HEX_BIN@ quit

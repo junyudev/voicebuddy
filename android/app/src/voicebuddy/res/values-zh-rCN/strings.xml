@@ -1,0 +1,7 @@
+<resources>
+    <string name="settings_privacy_line">你打的字只留在这台手机上</string>
+    <string name="settings_privacy_detail">听写的录音去向由“语音识别”决定：VoiceBuddy Cloud、用你的 ChatGPT 账号发给 OpenAI，或完全在本机识别。VoiceBuddy 不保存录音、转写文字和按键记录。</string>
+    <string name="settings_privacy_speech_recognizer">开启实验室中的“供应用使用的语音识别器”后，当某个应用通过 Android 语音识别器请求 VoiceBuddy 时，VoiceBuddy 会按“语音识别”的设置听写，并把文字交给该应用，由它按自己的政策处理。VoiceBuddy 不保存录音或副本。</string>
+    <string name="settings_privacy_speech_requests">开启实验室中的“响应应用的语音输入请求”后，当某个应用或其他键盘请求语音输入时，VoiceBuddy 会按“语音识别”的设置听写，并把文字交给发出请求的应用，由它按自己的政策处理。VoiceBuddy 不保存录音或副本。</string>
+    <string name="setup_model_size">190 MB，只需下载一次</string>
+</resources>
