@@ -22,18 +22,18 @@ final class SignatureTests: XCTestCase {
     func testTheSignatureIsAppendedOnceOnItsOwnLine() {
         XCTAssertEqual(
             Signature.append("we ship friday", signature: Signature.defaultText, enabled: true),
-            "we ship friday\nSent from Hex"
+            "we ship friday\nSent from VoiceBuddy"
         )
         XCTAssertEqual(
             Signature.append("we ship friday\n", signature: Signature.defaultText, enabled: true),
-            "we ship friday\n\nSent from Hex"
+            "we ship friday\n\nSent from VoiceBuddy"
         )
     }
 
     func testASavedSignatureIsTrimmedBeforeItIsAppended() {
         XCTAssertEqual(
-            Signature.append("hi", signature: "  Sent from Hex  ", enabled: true),
-            "hi\nSent from Hex"
+            Signature.append("hi", signature: "  Sent from VoiceBuddy  ", enabled: true),
+            "hi\nSent from VoiceBuddy"
         )
     }
 
@@ -53,11 +53,11 @@ final class SignatureTests: XCTestCase {
 
     func testTextThatAlreadyEndsWithTheSignatureIsLeftAlone() {
         XCTAssertNil(
-            Signature.append("we ship friday\nSent from Hex", signature: Signature.defaultText, enabled: true)
+            Signature.append("we ship friday\nSent from VoiceBuddy", signature: Signature.defaultText, enabled: true)
         )
-        XCTAssertNil(Signature.append("Sent from Hex", signature: Signature.defaultText, enabled: true))
+        XCTAssertNil(Signature.append("Sent from VoiceBuddy", signature: Signature.defaultText, enabled: true))
         XCTAssertNil(
-            Signature.append("we ship friday\nSent from Hex\n", signature: Signature.defaultText, enabled: true)
+            Signature.append("we ship friday\nSent from VoiceBuddy\n", signature: Signature.defaultText, enabled: true)
         )
     }
 
@@ -74,11 +74,11 @@ final class SignatureTests: XCTestCase {
 
     func testASignatureAfterALineBreakIsLeftAlone() {
         for text in [
-            "we ship friday\nSent from Hex",
-            "we ship friday\n  Sent from Hex",
-            "we ship friday\r\nSent from Hex",
-            "we ship friday\rSent from Hex",
-            "\nSent from Hex",
+            "we ship friday\nSent from VoiceBuddy",
+            "we ship friday\n  Sent from VoiceBuddy",
+            "we ship friday\r\nSent from VoiceBuddy",
+            "we ship friday\rSent from VoiceBuddy",
+            "\nSent from VoiceBuddy",
         ] {
             XCTAssertNil(Signature.append(text, signature: Signature.defaultText, enabled: true), "\(text)")
             XCTAssertTrue(Signature.isSigned(text, signature: Signature.defaultText), "\(text)")
@@ -87,7 +87,7 @@ final class SignatureTests: XCTestCase {
 
     func testASignatureMustBeOneLineOfAtMostTheLimit() {
         XCTAssertNil(Signature.textProblem(""))
-        XCTAssertNil(Signature.textProblem("Sent from Hex"))
+        XCTAssertNil(Signature.textProblem("Sent from VoiceBuddy"))
         XCTAssertEqual(Signature.textProblem("two\nlines"), .line)
         XCTAssertEqual(Signature.textProblem("two\r\nlines"), .line)
         XCTAssertNil(Signature.textProblem(String(repeating: "x", count: Signature.maxCharacters)))

@@ -1,0 +1,12 @@
+<!-- Drawn by scripts/voicebuddy-icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1536" android:viewportHeight="1536">
+<group android:translateX="256" android:translateY="256">
+<path android:pathData="M 745.7 224.3 A 170 170 0 0 1 875.9 333.6" android:strokeColor="#fff" android:strokeWidth="34" android:strokeLineCap="round"/>
+<path android:pathData="M 758.7 150.4 A 245 245 0 0 1 946.4 307.9" android:strokeColor="#fff" android:strokeWidth="34" android:strokeLineCap="round"/>
+<group android:translateX="610" android:translateY="700" android:rotation="-26" android:scaleX="0.88" android:scaleY="0.88">
+<path android:pathData="M -262 -380 A 118 118 0 0 0 -380 -262 A 118 118 0 0 0 -353.09 -187.28 C -382.84 -138.66 -400 -81.41 -400 -20 L -400 20 C -400 197.27 -257.27 340 -80 340 L 80 340 C 257.27 340 400 197.27 400 20 L 400 -20 C 400 -81.41 382.84 -138.66 353.09 -187.28 A 118 118 0 0 0 380 -262 A 118 118 0 0 0 262 -380 A 118 118 0 0 0 164.85 -328.63 C 137.83 -335.99 109.41 -340 80 -340 L -80 -340 C -109.34 -340 -137.71 -336.01 -164.67 -328.67 A 118 118 0 0 0 -262 -380 z M -100 -150 L 160 -150 C 270.79 -150 360 -60.79 360 50 L 360 70 C 360 180.79 270.79 270 160 270 L -100 270 C -210.79 270 -300 180.79 -300 70 L -300 50 C -300 -60.79 -210.79 -150 -100 -150 z "><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="-300" android:startY="-500" android:endX="250" android:endY="350"><item android:offset="0" android:color="#CCFFFFFF"/><item android:offset="0.55" android:color="#FFFFFFFF"/></gradient></aapt:attr></path>
+<path android:pathData="M-150 -8.0A42.0 42.0 0 0 1 -66 -8.0V78.0A42.0 42.0 0 0 1 -150 78.0ZM140 -8.0A42.0 42.0 0 0 1 224 -8.0V78.0A42.0 42.0 0 0 1 140 78.0Z" android:fillColor="#fff"/>
+</group>
+</group>
+</vector>

@@ -1,0 +1,8 @@
+<!-- Drawn by scripts/voicebuddy-icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1536" android:viewportHeight="1536">
+<path android:pathData="M0 0H1536V1536H0Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="256" android:endX="0" android:endY="1280"><item android:offset="0" android:color="#6C8DFF"/><item android:offset="1" android:color="#5A41F0"/></gradient></aapt:attr></path>
+<group android:translateX="256" android:translateY="256">
+<path android:pathData="M400 1060a400 400 0 1 0 800 0a400 400 0 1 0 -800 0Z"><aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="800" android:centerY="1060" android:gradientRadius="400"><item android:offset="0" android:color="#99FF8FD0"/><item android:offset="1" android:color="#00FF8FD0"/></gradient></aapt:attr></path>
+</group>
+</vector>

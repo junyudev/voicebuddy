@@ -11,7 +11,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import ly.anoma.hex.R
 
-/** One published Hex Preview build, as latest.json describes it. */
+/** One published build, as the channel's manifest describes it. */
 internal data class Release(val code: Long, val name: String, val version: String, val url: String, val size: Long,
                             val sha256: String, val minSdk: Int, val date: String, val notes: List<String>) {
     fun json(): String = JSONObject().put("versionCode", code).put("versionName", name).put("version", version)
@@ -32,8 +32,8 @@ internal data class Release(val code: Long, val name: String, val version: Strin
     }
 }
 
-/** What Hex Preview fetches: latest.json from its channel, only from GitHub over HTTPS (the browser downloads the
- * APK it names).
+/** What VoiceBuddy fetches: its channel's manifest, only from its own download host over HTTPS (the browser downloads
+ * the APK it names).
  * The requests carry nothing about the person: no identifiers, no settings, a fixed user agent. */
 internal object Channel {
     class Failure(val problem: Updates.Problem) : Exception()
@@ -57,7 +57,7 @@ internal object Channel {
                 http.connectTimeout = 15_000; http.readTimeout = 45_000
                 http.useCaches = false
                 // Android's default user agent names the phone and its build.
-                http.setRequestProperty("User-Agent", "HexPreviewUpdater/1")
+                http.setRequestProperty("User-Agent", "VoiceBuddyUpdater/1")
                 http.setRequestProperty("Accept-Encoding", "identity")
                 when (http.responseCode) {
                     200 -> return http
@@ -82,17 +82,14 @@ internal object Channel {
     }
 }
 
-private val hosts = setOf("github.com", "raw.githubusercontent.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
-private fun allowed(url: URL) = url.protocol == "https" && url.userInfo == null && url.port in listOf(-1, 443) && url.host.lowercase() in hosts
+private fun allowed(url: URL) = url.protocol == "https" && url.userInfo == null && url.port in listOf(-1, 443) && url.host == HOST
+private const val HOST = "dl.voicebuddy.jyu.app"
 /** Update opens apk.url in the browser and nothing checks the download, so it must be one of the channel's own release
- * files, https://github.com/<owner>/<repo>/releases/download/<tag>/<name>.apk, <owner>/<repo> as in the channel's
- * https://raw.githubusercontent.com/<owner>/<repo>/<branch>/latest.json. */
+ * files, kept forever under their SHA-256 (docs/features/release.md). */
 private fun releaseFile(address: String, channel: String) = runCatching {
-    val url = URL(address); val from = URL(channel)
-    val repo = Regex("/([^/]+/[^/]+)/").find(from.path)!!.groupValues[1]
-    from.host.lowercase() == "raw.githubusercontent.com" && url.protocol == "https" && url.host.lowercase() == "github.com" &&
-        url.port in listOf(-1, 443) && url.userInfo == null && url.query == null && url.ref == null &&
-        Regex("/" + Regex.escape(repo) + "/releases/download/[A-Za-z0-9][\\w.-]*/[A-Za-z0-9][\\w.-]*\\.apk").matches(url.path)
+    val url = URL(address)
+    allowed(url) && allowed(URL(channel)) && url.query == null && url.ref == null &&
+        Regex("/voicebuddy/files/[0-9a-f]{64}/VoiceBuddy\\.apk").matches(url.path)
 }.getOrDefault(false)
 
 private inline fun <T : HttpURLConnection, R> T.use(block: (T) -> R): R = try { block(this) } finally { disconnect() }

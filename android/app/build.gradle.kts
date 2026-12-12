@@ -72,9 +72,9 @@ val requireUploadKey by tasks.registering {
     }
 }
 
-// Hex Preview (the `preview` build type) is signed with its own key, never the Play upload key, read the same way.
+// VoiceBuddy's download (the `preview` build type) is signed with its own key, never a Play upload key, read the same way.
 val previewProperties = providers.environmentVariable("HEX_ANDROID_PREVIEW_KEYSTORE_PROPERTIES").orNull
-    ?.let(::file) ?: File(System.getProperty("user.home"), ".config/hex-android-preview/keystore.properties")
+    ?.let(::file) ?: File(System.getProperty("user.home"), ".config/voicebuddy-android/keystore.properties")
 val previewKey = Properties().apply {
     if (previewProperties.isFile) previewProperties.inputStream().use(::load)
 }
@@ -82,15 +82,12 @@ val requirePreviewKey by tasks.registering {
     doLast {
         check(listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !previewKey.getProperty(it).isNullOrBlank() } &&
             previewProperties.parentFile.resolve(previewKey.getProperty("storeFile")).isFile) {
-            "Hex Preview packaging requires the preview keystore and its keystore.properties."
+            "VoiceBuddy packaging requires its keystore and keystore.properties (docs/features/release.md)."
         }
     }
 }
-// A Hex Preview build's number: android/scripts/preview-release.sh passes the count of dev's commits up to the
-// commit it builds, which only grows. A local build without it is build 1 and updates to any published one.
-val previewBuild = providers.gradleProperty("hexPreviewBuild").orNull?.toInt() ?: 1
 val previewChannel = providers.gradleProperty("hexPreviewChannel").orNull
-    ?: "https://raw.githubusercontent.com/anomalyco/hex/android-preview/latest.json"
+    ?: "https://dl.voicebuddy.jyu.app/voicebuddy/android/stable.json"
 // Send feedback's Bellhop report key (gradle.properties, or -PhexFeedbackKey=…): publishable, it can only send feedback
 // to Hex's inbox, and kept out of the source so it can be rotated. Empty: the build has no Send feedback.
 val feedbackKey = providers.gradleProperty("hexFeedbackKey").orNull?.trim().orEmpty()
@@ -102,11 +99,12 @@ android {
     ndkVersion = "27.2.12479018"
 
     defaultConfig {
-        applicationId = "ly.anoma.hex"
+        applicationId = "app.jyu.voicebuddy.mobile"
         minSdk = 31
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.2.3"
+        // VoiceBuddy's own version (docs/features/release.md): raise both for each release.
+        versionCode = 1
+        versionName = "1.0.0"
         buildConfigField("String", "FEEDBACK_KEY", "\"$feedbackKey\"")
         // Labs › Diagnostics: Hex Preview and debug builds (below), never the Play release.
         buildConfigField("boolean", "DIAGNOSTICS", "false")
@@ -135,7 +133,10 @@ android {
         }
     }
     buildTypes {
-        debug { buildConfigField("boolean", "DIAGNOSTICS", "true") }
+        debug {
+            applicationIdSuffix = ".debug"
+            buildConfigField("boolean", "DIAGNOSTICS", "true")
+        }
         release {
             isDebuggable = false
             isJniDebuggable = false
@@ -144,11 +145,10 @@ android {
             signingConfig = signingConfigs.getByName("upload")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
-        // Hex Preview: the release build as an APK outside Google Play, beside the Play app, with its own updater
-        // (src/preview). Play builds get src/play's empty one: Google Play forbids an app updating itself.
+        // The download on voicebuddy.jyu.app: the release build as an APK with its own updater (src/preview). Play builds
+        // get src/play's empty one: Google Play forbids an app updating itself.
         create("preview") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".preview"
             signingConfig = signingConfigs.getByName("preview")
             matchingFallbacks += "release"
             resValue("string", "update_channel", previewChannel)
@@ -167,8 +167,8 @@ android {
     androidResources { noCompress += listOf("bin", "hextm", "valid", "capitals", "spellings", "wav") }
     sourceSets["main"].assets.srcDir(modelAssets)
     sourceSets["main"].assets.srcDir(soundAssets)
-    // The same plain-text Android policy ships in Settings and in the Play listing drafts.
-    sourceSets["main"].assets.srcDir(rootProject.file("play/policy"))
+    // Settings › Privacy › Privacy policy. Upstream's own text stays in play/policy.
+    sourceSets["main"].assets.srcDir("src/voicebuddy/assets")
     // The Hex words file's shared cases, read by path rather than copied (docs/specs/hex-words.md).
     sourceSets["test"].resources.srcDir("../../tests/fixtures/hex-words")
     compileOptions {
@@ -177,10 +177,52 @@ android {
     }
 }
 
+// VoiceBuddy's identity (docs/features/branding.md): its icon and the strings it words itself are in src/voicebuddy/res,
+// every other string is Hex's with the name changed as the app is built, so Hex's own tables stay as they are.
+listOf("debug", "release", "preview").forEach { android.sourceSets[it].res.setSrcDirs(listOf("src/voicebuddy/res")) }
+
+/** Copies Hex's strings that name it, as VoiceBuddy's. */
+abstract class BrandStrings : DefaultTask() {
+    /** Hex's resource folders: the first's strings only where they name Hex, the others' all, later ones winning. */
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val hex: ConfigurableFileCollection
+    /** VoiceBuddy's own, never repeated here. */
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val own: DirectoryProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    private val entry = Regex("<(string|plurals)\\s+name=\"([^\"]+)\".*?(/>|</\\1>)", RegexOption.DOT_MATCHES_ALL)
+    private fun tables(res: File) = res.listFiles().orEmpty().filter { it.name.startsWith("values") }.associate { folder ->
+        folder.name to folder.listFiles().orEmpty().filter { it.extension == "xml" }.sorted()
+            .flatMap { entry.findAll(it.readText()) }.associate { it.groupValues[2] to it.value }
+    }
+    private fun brand(text: String) = turkish.fold(text) { said, (hex, ours) -> said.replace(hex, ours) }.replace(itsName, "VoiceBuddy")
+
+    @TaskAction fun write() {
+        val out = output.get().asFile.apply { deleteRecursively() }
+        val mine = tables(own.get().asFile)
+        val merged = sortedMapOf<String, MutableMap<String, String>>()
+        hex.files.forEachIndexed { i, res ->
+            for ((folder, strings) in tables(res)) for ((key, text) in strings)
+                if ((i > 0 || itsName in text) && key !in mine[folder].orEmpty()) merged.getOrPut(folder) { linkedMapOf() }[key] = brand(text)
+        }
+        for ((folder, strings) in merged) out.resolve(folder).apply { mkdirs() }.resolve("strings.xml").writeText(
+            strings.values.joinToString("\n", "<resources xmlns:tools=\"http://schemas.android.com/tools\">\n", "\n</resources>\n"))
+    }
+    private companion object {
+        val itsName = Regex("(?<![A-Za-z])Hex( Preview)?(?![A-Za-z])")
+        /** Turkish endings follow the name's last sound. */
+        val turkish = listOf("in" to "nin", "i" to "yi", "e" to "ye", "te" to "de")
+            .map { (hex, ours) -> "Hex\\'$hex" to "VoiceBuddy\\'$ours" }
+    }
+}
+
 androidComponents {
-    onVariants(selector().withBuildType("preview")) { variant ->
-        val name = "${android.defaultConfig.versionName}-preview.$previewBuild"
-        variant.outputs.forEach { it.versionCode.set(previewBuild); it.versionName.set(name) }
+    onVariants { variant ->
+        val brand = tasks.register<BrandStrings>("brand${variant.name.replaceFirstChar(Char::uppercase)}Strings") {
+            hex.from(file("src/main/res"))
+            if (variant.buildType == "preview") hex.from(file("src/preview/res"))
+            own.set(file("src/voicebuddy/res"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(brand, BrandStrings::output)
     }
 }
 

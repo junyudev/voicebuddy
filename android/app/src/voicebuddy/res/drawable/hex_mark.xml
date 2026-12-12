@@ -1,0 +1,9 @@
+<!-- Drawn by scripts/voicebuddy-icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="32dp" android:height="32dp" android:viewportWidth="64" android:viewportHeight="64">
+<group android:translateX="32" android:translateY="32" android:rotation="-12" android:scaleX="0.05424" android:scaleY="0.05424">
+<group android:translateY="30">
+<path android:pathData="M -262 -380 A 118 118 0 0 0 -380 -262 A 118 118 0 0 0 -353.09 -187.28 C -382.84 -138.66 -400 -81.41 -400 -20 L -400 20 C -400 197.27 -257.27 340 -80 340 L 80 340 C 257.27 340 400 197.27 400 20 L 400 -20 C 400 -81.41 382.84 -138.66 353.09 -187.28 A 118 118 0 0 0 380 -262 A 118 118 0 0 0 262 -380 A 118 118 0 0 0 164.85 -328.63 C 137.83 -335.99 109.41 -340 80 -340 L -80 -340 C -109.34 -340 -137.71 -336.01 -164.67 -328.67 A 118 118 0 0 0 -262 -380 z M-150 -8.0A42.0 42.0 0 0 1 -66 -8.0V78.0A42.0 42.0 0 0 1 -150 78.0ZM140 -8.0A42.0 42.0 0 0 1 224 -8.0V78.0A42.0 42.0 0 0 1 140 78.0Z" android:fillColor="#fff" android:fillType="evenOdd"/>
+</group>
+</group>
+</vector>
