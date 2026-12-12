@@ -23,6 +23,12 @@ License: https://www.apache.org/licenses/LICENSE-2.0
 
 Upstream: https://github.com/PaddlePaddle/PaddleOCR
 
+## Opus
+
+The macOS build links libopus statically for the VoiceBuddy Cloud speech client
+(`crates/voice-buddy`). Its three-clause BSD license and copyright notices are
+in [`crates/voice-buddy/OPUS-COPYING`](crates/voice-buddy/OPUS-COPYING).
+
 ## Parakeet Ultra
 
 Parakeet Ultra by Moondream, based on NVIDIA Parakeet TDT 0.6B v3. GGUF

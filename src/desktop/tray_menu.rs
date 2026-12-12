@@ -81,6 +81,16 @@ pub(crate) fn model_menu_entries(
     installed: impl Fn(&ModelDefinition, &str) -> bool,
 ) -> Vec<ModelMenuEntry> {
     let remote = remote_transcription_enabled(settings);
+    #[cfg(target_os = "macos")]
+    let local = crate::dictation::voice_buddy::effective_backend(settings)
+        == crate::dictation::backend::DictationBackend::Local;
+    #[cfg(not(target_os = "macos"))]
+    let local = true;
+    #[cfg(target_os = "macos")]
+    let locally_chosen =
+        settings.dictation_backend == crate::dictation::backend::DictationBackend::Local;
+    #[cfg(not(target_os = "macos"))]
+    let locally_chosen = true;
     all_models()
         .into_iter()
         .filter(|model| model.available())
@@ -88,8 +98,8 @@ pub(crate) fn model_menu_entries(
             let selection = settings.transcription_for_model(model.id);
             installed(&model, &selection.language).then(|| {
                 let saved = model.id == settings.transcription.model;
-                let selected = saved && !remote;
-                let enabled = !preparing && (!saved || remote);
+                let selected = local && saved && !remote;
+                let enabled = !preparing && (!saved || !locally_chosen || remote);
                 ModelMenuEntry {
                     model: model.id,
                     title: format!("{} · {}", model.name, language_name(&selection.language)),
@@ -384,7 +394,10 @@ mod tests {
 
     #[test]
     fn model_menu_only_lists_downloaded_models_with_their_remembered_language() {
-        let mut settings = AppSettings::default();
+        let mut settings = AppSettings {
+            dictation_backend: crate::dictation::backend::DictationBackend::Local,
+            ..AppSettings::default()
+        };
         settings.remember_transcription(TranscriptionSelection {
             model: TranscriptionModelId::WhisperLargeV3Turbo,
             language: "fr".into(),
@@ -416,7 +429,10 @@ mod tests {
 
     #[test]
     fn a_local_model_stays_clickable_while_remote_dictates() {
-        let mut settings = AppSettings::default();
+        let mut settings = AppSettings {
+            dictation_backend: crate::dictation::backend::DictationBackend::Local,
+            ..AppSettings::default()
+        };
         settings.remember_transcription(TranscriptionSelection::default());
         let installed = |model: &ModelDefinition, _: &str| {
             matches!(

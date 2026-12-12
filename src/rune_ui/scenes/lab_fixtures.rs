@@ -43,6 +43,7 @@ pub(super) fn shortcuts(ui: &mut Ui, query: &str) {
             ..HotkeyModifiers::option()
         },
         key: Some(HotkeyKey {
+            native_mouse: None,
             code: 46,
             label: "M".into(),
         }),

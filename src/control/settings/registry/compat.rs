@@ -40,6 +40,8 @@ pub const RETIRED: &[(&str, &str)] = &[
 /// `rune_ui::capabilities` name), the same one that shows their row in the
 /// window. The first matching prefix decides.
 pub const NEEDS: &[(&str, &str)] = &[
+    ("dictation_backend", "voice_buddy"),
+    ("voice_buddy.", "voice_buddy"),
     ("meetings.calendar.", "calendar"),
     ("meetings.speaker_names", "meeting_speaker_names"),
     ("labs.meet_app_speaker_names", "meeting_speaker_names"),

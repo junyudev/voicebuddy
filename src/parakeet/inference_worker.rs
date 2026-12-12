@@ -40,7 +40,7 @@ pub(super) fn run(
         let inference_started = Instant::now();
         let audio_ms = job.audio_ms;
         let mut ocr_prompt = None;
-        let result = job.transcript.wait().map(|transcribed| {
+        let result = job.transcript.wait(&job.control).map(|transcribed| {
             tracing::info!(
                 source = transcribed.source.label(),
                 finish_ms = transcribed.finish_ms,

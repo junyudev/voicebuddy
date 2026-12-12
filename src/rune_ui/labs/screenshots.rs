@@ -788,6 +788,7 @@ fn capture_area_is_optional_and_independent_of_the_toolbar() {
     );
     let mut area = toolbar.clone();
     area.key = Some(HotkeyKey {
+        native_mouse: None,
         code: 28,
         label: "8".into(),
     });

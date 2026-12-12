@@ -1,6 +1,5 @@
 //! Shortcut keys a Labs feature allows, and the repair that puts a saved
-//! shortcut on one back while the feature is off: mouse buttons (Labs ›
-//! Mouse shortcuts, macOS), Menu, Pause, or Scroll Lock (Labs › Special
+//! shortcut on one back while the feature is off: Menu, Pause, or Scroll Lock (Labs › Special
 //! keys alone, Linux), a navigation key alone (the same Lab,
 //! Windows), the ISO section key (Labs › § key alone, Linux
 //! and macOS), the microphone key (Labs › Microphone key alone, macOS),
@@ -200,21 +199,6 @@ impl AppSettings {
         if self.hotkey_in_use(HotkeySlot::Translate, &binding) {
             tracing::warn!("cleared a translate shortcut that shares another shortcut");
             self.translate_hotkey = None;
-        }
-    }
-
-    /// With Labs › Mouse shortcuts off, a mouse-button shortcut (issue 209)
-    /// goes back to its default and the window notes it once.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub(super) fn repair_mouse_shortcuts(&mut self) {
-        if self.labs.mouse_shortcuts {
-            return;
-        }
-        if self.reset_shortcuts(|binding| binding.key.as_ref().is_some_and(HotkeyKey::is_mouse)) {
-            self.mouse_shortcut_notice = true;
-        }
-        if self.mouse_shortcut_notice {
-            tracing::info!("reset mouse-button shortcuts: Labs › Mouse shortcuts is off");
         }
     }
 
@@ -519,6 +503,7 @@ mod tests {
             key: Some(HotkeyKey {
                 code: ISO_SECTION_KEY_CODE,
                 label: "^".into(),
+                native_mouse: None,
             }),
         };
         assert_eq!(dead_key.is_lone_section_key(), cfg!(target_os = "macos"));
@@ -546,6 +531,7 @@ mod tests {
         let microphone = HotkeyBinding {
             modifiers: Default::default(),
             key: Some(HotkeyKey {
+                native_mouse: None,
                 code: MICROPHONE_KEY_CODE,
                 label: "Mic".into(),
             }),
@@ -558,6 +544,7 @@ mod tests {
         let with_control = HotkeyBinding {
             modifiers: super::super::HotkeyModifiers::control_option(),
             key: Some(HotkeyKey {
+                native_mouse: None,
                 code: MICROPHONE_KEY_CODE,
                 label: "Mic".into(),
             }),
@@ -609,6 +596,7 @@ mod tests {
         let custom = HotkeyBinding {
             modifiers: HotkeyModifiers::default(),
             key: Some(HotkeyKey {
+                native_mouse: None,
                 code: 105,
                 label: "F13".into(),
             }),
@@ -621,7 +609,6 @@ mod tests {
         settings.labs.cancel_any_mode = true;
         settings.repair_section_key();
         settings.repair_microphone_key();
-        settings.repair_mouse_shortcuts();
         settings.repair_special_keys();
         settings.repair_bare_primary_clicks();
         settings.repair_extra_dictation_shortcuts();

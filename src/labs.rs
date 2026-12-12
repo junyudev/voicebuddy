@@ -1370,7 +1370,7 @@ mod tests {
         assert!(!feature.on(&AppSettings::default()));
         assert_eq!(Feature::from_name("capture"), Some(feature));
         assert_eq!(Feature::for_settings_key("labs.capture"), Some(feature));
-        assert_eq!(feature.extra_settings_keys().len(), 50);
+        assert_eq!(feature.extra_settings_keys().len(), 51);
         for key in feature.extra_settings_keys() {
             assert_eq!(Feature::for_settings_key(key), Some(feature), "{key}");
         }

@@ -93,6 +93,8 @@ pub(super) struct Capabilities {
     pub(super) recording_options: bool,
     /// Remote dictation can capture the frontmost window without a picker.
     pub(super) remote_screenshot: bool,
+    /// Dictation can go through the VoiceBuddy Cloud speech service (macOS).
+    pub(super) voice_buddy: bool,
 }
 
 impl Capabilities {
@@ -121,6 +123,7 @@ impl Capabilities {
         cli_link: false,
         recording_options: false,
         remote_screenshot: true,
+        voice_buddy: false,
     };
 
     pub(super) const MACOS: Self = Self {
@@ -148,6 +151,7 @@ impl Capabilities {
         cli_link: true,
         recording_options: true,
         remote_screenshot: cfg!(hex_capture),
+        voice_buddy: true,
     };
 
     pub(super) const WINDOWS: Self = Self {
@@ -175,6 +179,7 @@ impl Capabilities {
         cli_link: false,
         recording_options: false,
         remote_screenshot: true,
+        voice_buddy: false,
     };
 
     /// This OS's capabilities, with the rows its window host decides.
@@ -328,12 +333,33 @@ pub(super) enum ScrawlRequest {
     ChooseFolder,
 }
 
+/// How the person can let Hex read a mouse's buttons directly (macOS's Input
+/// Monitoring): some mice report their side buttons no other way.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum MouseAccessNeeded {
+    /// macOS can ask.
+    Ask,
+    /// It was refused: only System Settings can turn it on.
+    Settings,
+}
+
+/// What the recorder and a saved shortcut need to say about direct mouse
+/// access. The default says nothing, as on the OSes without it.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) struct MouseAccessView {
+    /// `None` once access is granted.
+    pub(super) needed: Option<MouseAccessNeeded>,
+    /// A saved shortcut's button can only be read directly, and now can't be.
+    pub(super) shortcut_stopped: bool,
+}
+
 /// The OS-only state the panes show; the host keeps it current.
 #[derive(Clone, Debug)]
 pub(super) struct PlatformState {
     pub(super) caps: Capabilities,
     /// Whether this Linux window is on Wayland (previews are).
     pub(super) wayland: bool,
+    pub(super) mouse_access: MouseAccessView,
     pub(super) input_sources: Vec<crate::transcription::keyboard_model_switching::InputSource>,
     /// Microphone, Accessibility, and whether the selected
     /// speech model is installed. Every permission is ready where the OS has
@@ -474,6 +500,7 @@ impl PlatformState {
         Self {
             caps,
             wayland: wayland_session(),
+            mouse_access: MouseAccessView::default(),
             input_sources: Vec::new(),
             permissions: crate::desktop::onboarding::status_with_transcription_model(false),
             permissions_asked: Vec::new(),
@@ -718,6 +745,9 @@ pub(super) enum PlatformRequest {
     Permission(PermissionAction),
     /// Screen & System Audio Recording, for meetings.
     SystemAudio,
+    /// Explicit mouse action: the only route to an Input Monitoring prompt.
+    RequestMouseAccess,
+    OpenMouseInputMonitoring,
     SetLaunchAtLogin(bool),
     OpenLoginItemSettings,
     RefreshLoginItem,
@@ -979,6 +1009,10 @@ impl Difference {
 #[cfg(test)]
 const DIFFERENCES: &[(&str, Difference)] = &[
     (
+        "voice_buddy",
+        Difference::Pending("the speech client is only wired into macOS's capture loop"),
+    ),
+    (
         "calendar",
         Difference::OsPattern("EventKit; there is no cross-platform calendar source"),
     ),
@@ -1075,7 +1109,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
 impl Capabilities {
     /// Every capability by name. Destructuring makes a new capability a
     /// compile error here until it is named.
-    pub(super) fn fields(self) -> [(&'static str, bool); 23] {
+    pub(super) fn fields(self) -> [(&'static str, bool); 24] {
         let Self {
             os: _,
             meetings,
@@ -1101,6 +1135,7 @@ impl Capabilities {
             cli_link,
             recording_options,
             remote_screenshot,
+            voice_buddy,
         } = self;
         [
             ("meetings", meetings),
@@ -1126,6 +1161,7 @@ impl Capabilities {
             ("cli_link", cli_link),
             ("recording_options", recording_options),
             ("remote_screenshot", remote_screenshot),
+            ("voice_buddy", voice_buddy),
         ]
     }
 }

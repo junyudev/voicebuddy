@@ -24,6 +24,7 @@ mod hotkey;
 mod hotkey_action;
 #[cfg(hex_capture)]
 mod hud_effects;
+pub(crate) mod mouse;
 pub(crate) mod physical_keys;
 pub(crate) mod secure_input;
 mod tap;
@@ -844,6 +845,9 @@ unsafe extern "C" fn event_callback(
     {
         crate::capture_host::capsule_key(crate::capture_host::CapsuleKey::Press);
     }
+    if mouse::consume_standard(event_type, event) {
+        return ptr::null_mut();
+    }
     if matches!(
         event_type,
         EVENT_LEFT_MOUSE_DRAGGED | EVENT_RIGHT_MOUSE_DRAGGED | EVENT_OTHER_MOUSE_DRAGGED
@@ -943,6 +947,31 @@ unsafe extern "C" fn event_callback(
             .reset();
         return event;
     }
+    let suppress = dispatch_input(context, input, capture_at);
+    // A key Hex consumed (its shortcuts, Escape) was never the app's chord.
+    #[cfg(hex_capture)]
+    hud_effects::observe_key(event_type, event, suppress || list_swallows);
+    #[cfg(hex_capture)]
+    if let Some(key) = capture_key
+        && !suppress
+        && !list_swallows
+    {
+        crate::capture_host::report_input(capture_at, key);
+    }
+    if suppress || list_swallows {
+        ptr::null_mut()
+    } else {
+        event
+    }
+}
+
+/// Native pointer edges and annotated-session events follow the same
+/// cancellation and shortcut policy on the event-tap thread.
+fn dispatch_input(
+    context: &EventTapContext,
+    input: InputEvent,
+    capture_at: CaptureInstant,
+) -> bool {
     let delivered = send_input(context, input, capture_at);
     let mut suppression = context
         .shortcut_suppression
@@ -958,22 +987,7 @@ unsafe extern "C" fn event_callback(
     let suppress = suppression.process_all(input, hotkeys, delivered, policy.takes_escape());
     drop(suppression);
     context.activity.observe(input, suppress);
-    // A key Hex consumed (its shortcuts, Escape) was never the app's chord.
-    #[cfg(hex_capture)]
-    {
-        hud_effects::observe_key(event_type, event, suppress || list_swallows);
-        if let Some(key) = capture_key
-            && !suppress
-            && !list_swallows
-        {
-            crate::capture_host::report_input(capture_at, key);
-        }
-    }
-    if suppress || list_swallows {
-        ptr::null_mut()
-    } else {
-        event
-    }
+    suppress
 }
 
 /// What the session tap does with a key while the capture capsule's list

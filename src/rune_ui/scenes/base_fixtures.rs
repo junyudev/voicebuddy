@@ -60,6 +60,7 @@ pub(in crate::rune_ui) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
     let language = std::env::var("HEX_RENDER_LANGUAGE").unwrap_or_else(|_| "en".into());
     crate::desktop::i18n::apply(Some(&language));
     let settings = AppSettings {
+        dictation_backend: crate::dictation::backend::DictationBackend::Local,
         dictation_hotkey: HotkeyBinding {
             modifiers: HotkeyModifiers::default(),
             key: Some(HotkeyKey::named("f12")),

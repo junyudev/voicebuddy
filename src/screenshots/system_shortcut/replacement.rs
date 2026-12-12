@@ -134,6 +134,7 @@ fn command_shift(slot: Slot) -> HotkeyBinding {
             ..HotkeyModifiers::default()
         },
         key: Some(HotkeyKey {
+            native_mouse: None,
             code: slot.key_code(),
             label: slot.key_label().into(),
         }),

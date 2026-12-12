@@ -57,6 +57,9 @@ use crate::rune_hud::DictationIndicatorUi;
 use crate::rune_ui::{Destination, Ui};
 
 mod activation;
+#[path = "dictation/backend_runtime.rs"]
+mod backend_runtime;
+pub(crate) use backend_runtime::open_settings;
 mod control;
 mod launch;
 mod main_menu;
@@ -110,6 +113,7 @@ pub(crate) struct Published {
     pub(crate) update_notes: Option<crate::desktop::host::UpdateNotes>,
     pub(crate) settings: AppSettings,
     preparation: crate::transcription::preparation::PreparationStatus,
+    dictation_backend: crate::dictation::backend::DictationBackend,
     model_menu: Vec<crate::desktop::tray_menu::ModelMenuEntry>,
     /// A dictation records, from the listener's event log; read only by
     /// Labs › Dictate from menu bar's row, so it stays false with that off.
@@ -565,6 +569,7 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     if crate::labs::Feature::Translate.shipped() {
         crate::rune_ui::translate::install(&mut app);
     }
+    crate::rune_ui::dictation_failed::install(&mut app, crate::rune_hud::live_text_place);
     // The capture capsule, picker, and ink.
     #[cfg(hex_capture)]
     let capture_overlays =
@@ -946,10 +951,13 @@ impl Pump {
                 .is_none_or(|prev| !Arc::ptr_eq(prev, &published))
         {
             let models_changed = self.last_published.as_ref().is_none_or(|prev| {
-                prev.model_menu != published.model_menu || prev.preparation != published.preparation
+                prev.dictation_backend != published.dictation_backend
+                    || prev.model_menu != published.model_menu
+                    || prev.preparation != published.preparation
             });
             if models_changed {
                 crate::macos_rune::status_item::update_transcription(
+                    published.dictation_backend,
                     &published.model_menu,
                     &published.preparation,
                 );
@@ -1048,6 +1056,7 @@ impl Pump {
                     reply,
                 });
             }
+            StatusItemAction::SelectVoiceBuddy => self.select_voice_buddy(),
             StatusItemAction::SelectModel(model) => {
                 let _ = self.runtime.send(Request::SelectInstalledModel(model));
             }

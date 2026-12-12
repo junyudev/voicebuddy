@@ -1164,6 +1164,7 @@ mod tests {
     fn unified() -> Shortcuts {
         let six = HotkeyBinding {
             key: Some(crate::app_settings::HotkeyKey {
+                native_mouse: None,
                 code: 22,
                 label: "6".into(),
             }),
@@ -1193,6 +1194,7 @@ mod tests {
     fn text_shortcut_opens_or_switches_the_picker_without_starting_a_shot() {
         let two = HotkeyBinding {
             key: Some(crate::app_settings::HotkeyKey {
+                native_mouse: None,
                 code: 19,
                 label: "2".into(),
             }),
@@ -1941,6 +1943,7 @@ mod tests {
     fn shortcut(code: u16) -> RuntimeHotkey {
         HotkeyBinding {
             key: Some(crate::app_settings::HotkeyKey {
+                native_mouse: None,
                 code,
                 label: format!("k{code}"),
             }),

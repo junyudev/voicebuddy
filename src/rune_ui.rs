@@ -51,6 +51,8 @@ mod compositor;
 mod controls;
 #[cfg(target_os = "macos")]
 pub(crate) mod deep_link;
+#[cfg(target_os = "macos")]
+pub(crate) mod dictation_failed;
 mod drop_transcribe;
 mod explainer;
 mod find_popover;
@@ -120,6 +122,7 @@ mod sound_sets;
 mod speech_model;
 pub(crate) mod translate;
 pub(crate) mod vocabulary;
+mod voice_buddy;
 mod whats_new;
 mod window_lifecycle;
 
@@ -578,6 +581,7 @@ pub(crate) struct Ui {
     /// General's Control with an agent card: each agent's hex skill and the
     /// hex link.
     agent_card: agent_card::AgentCard,
+    voice_buddy: voice_buddy::VoiceBuddyPane,
     /// The model the service was last seen preparing, and since when.
     preparing: Option<(TranscriptionModelId, Instant)>,
     /// When a text field last changed without being saved.
@@ -679,23 +683,14 @@ impl Ui {
             ui.platform.remote_screenshot_unsupported = remote_screenshot_unsupported;
             ui.platform.compositor_hotkeys = compositor_hotkeys;
         }
-        // A mouse-button shortcut went back to its default: say so once.
-        if ui.settings.mouse_shortcut_notice {
-            let base = ui.settings.clone();
-            ui.settings.mouse_shortcut_notice = false;
-            if let Err(error) = base.update(&ui.settings).map(|saved| ui.settings = saved) {
-                tracing::warn!(%error, "could not clear the mouse shortcut note");
-            }
-            ui.error.get_or_insert_with(|| {
-                tr("Mouse shortcuts are in Labs now, so your mouse-button shortcut went back to the default. Turn on Labs › Mouse shortcuts to use one again.").to_owned()
-            });
-        }
+
         ui.history = history::HistoryPane::shared(store);
         ui.output = output::OutputPane::shuffled();
         ui.modes.load_personal_commands();
         ui.platform.developer =
             crate::dev_build::is_dev_build() && crate::DEVELOPER_FEATURES_ENABLED;
         ui.platform.hud.tuning = crate::rune_hud::dot_scope::lab();
+        voice_buddy::load(&mut ui);
         ui.tour = onboarding::Tour::start(&ui.settings, &ui.platform);
         onboarding_kit::live::open(&mut ui);
         ui.platform.set_login_item(host::launch_at_login());
@@ -748,6 +743,7 @@ impl Ui {
             capture: Capture::Idle,
             vocabulary,
             agent_card: agent_card::AgentCard::default(),
+            voice_buddy: Default::default(),
             preparing: None,
             draft_since: None,
             duck_volume_drag: None,
@@ -1410,6 +1406,7 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     changed |= picker::remote::poll(ui, tx);
     changed |= drop_transcribe::poll(ui);
     changed |= found::poll(ui);
+    changed |= voice_buddy::poll(ui);
     let login_unknown = ui.platform.login_item.is_none();
     changed |= settings::poll_microphones(ui);
     // General names the input in use; list again when the OS reports an
@@ -1626,6 +1623,7 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     #[cfg(all(target_os = "macos", hex_capture))]
     layer.extend(paste_picker::preview(ui, p));
     layer.extend(translate::preview(ui, p));
+    layer.extend(voice_buddy::modal(ui, p).into_iter().flatten());
     if let Some(first_run) = onboarding_kit::live::overlay(ui, p, cx.is_reduced_motion()) {
         layer.push(first_run);
     }

@@ -35,6 +35,7 @@ fn missing_fields_take_build_defaults_and_saved_customs_and_nulls_stay() {
             ..HotkeyModifiers::default()
         },
         key: Some(HotkeyKey {
+            native_mouse: None,
             code: 26,
             label: "7".into(),
         }),

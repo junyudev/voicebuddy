@@ -176,6 +176,31 @@ pub(super) const KEYS: &[Key] = &[
         "Hold the shortcut while speaking, or press once to start and again to finish",
     ),
     key(
+        "dictation_backend",
+        Kind::Choice(&["voice_buddy", "local"]),
+        "Who turns dictation into text: the VoiceBuddy Cloud speech service, or the local model",
+    ),
+    key(
+        "voice_buddy.polish",
+        Kind::Bool,
+        "VoiceBuddy Cloud polishes the final text",
+    ),
+    key(
+        "voice_buddy.traditional",
+        Kind::Bool,
+        "VoiceBuddy Cloud returns Traditional Chinese",
+    ),
+    key(
+        "voice_buddy.paragraph",
+        Kind::Bool,
+        "VoiceBuddy Cloud breaks long text into paragraphs",
+    ),
+    key(
+        "voice_buddy.reduce_redundancy",
+        Kind::Bool,
+        "VoiceBuddy Cloud removes repetition",
+    ),
+    key(
         "dictation_hotkey",
         Kind::Shortcut(HotkeySlot::Dictation),
         "The dictation shortcut",
@@ -556,11 +581,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.cursor_context",
         Kind::Bool,
         "Labs: the mode's OpenCode rewrite reads the text around the cursor, so names and terms match where the result lands (macOS); password fields are never read",
-    ),
-    key(
-        "labs.mouse_shortcuts",
-        Kind::Bool,
-        "Labs: record mouse buttons as shortcuts (macOS)",
     ),
     key(
         "labs.unload_idle",

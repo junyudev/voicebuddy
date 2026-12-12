@@ -1174,11 +1174,8 @@ impl Owner {
                 }
                 // Short taps and shortcut chords never reach the model; the
                 // stream starts with the backlog once the hold counts.
-                if self.streams()
-                    && self.capture.is_intentional()
-                    && let Some(engine) = &self.engine
-                {
-                    self.capture.begin_stream(engine);
+                if self.streams() && self.capture.is_intentional() {
+                    self.capture.begin_dictation_stream(self.engine.as_deref());
                 }
                 if self.first_audio.arrived(&samples, Instant::now())
                     && matches!(self.slot, CaptureSlot::Recording { .. })

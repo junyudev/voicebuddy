@@ -264,22 +264,33 @@ fn general(ui: &Ui, c: &mut Catalog) {
         .about(tr("Pastes your words as Hex heard them"))
         .keywords("raw plain verbatim hotkey keybind skip");
     }
-    c.add(g, "transcription-language", None, tr_both("Language"))
-        .keywords("spoken dictation transcription locale auto detect");
-    if general::chinese::shown(ui) {
-        c.add(g, "chinese-script", None, tr_both("Chinese script"))
-            .about(tr(
-                "Simplified or Traditional characters for Chinese dictation",
-            ))
-            .keywords("mandarin simplified traditional characters hanzi");
+    let cloud = voice_buddy::chosen(ui);
+    if caps.voice_buddy {
+        c.add(g, "speech", None, tr_both("Speech"))
+            .keywords("dictation backend local model cloud");
     }
-    if general::my_languages::shown(ui) {
+    if cloud {
+        c.add(g, "voice-buddy", None, tr_both("VoiceBuddy Cloud"));
+    } else {
+        c.add(g, "transcription-language", None, tr_both("Language"))
+            .keywords("spoken dictation transcription locale auto detect");
+        if general::chinese::shown(ui) {
+            c.add(g, "chinese-script", None, tr_both("Chinese script"))
+                .about(tr(
+                    "Simplified or Traditional characters for Chinese dictation",
+                ))
+                .keywords("mandarin simplified traditional characters hanzi");
+        }
+    }
+    if !cloud && general::my_languages::shown(ui) {
         c.add(g, "auto-languages", None, tr_both("Your languages"))
             .about(tr("Auto only picks from these"))
             .keywords("auto detect spoken languages limit");
     }
-    c.add(g, "transcription", None, tr_both("Speech model"))
+    if !cloud {
+        c.add(g, "transcription", None, tr_both("Speech model"))
         .keywords("model whisper parakeet transcription engine download remote dictation console custom api opencode opencode remote remote opencode");
+    }
     if crate::app_settings::remote_dictation_available(&ui.settings) {
         c.add(g, "remote-dictation-row", None, tr_both("Remote dictation"))
             .keywords(
@@ -369,9 +380,14 @@ fn general(ui: &Ui, c: &mut Catalog) {
         c.add(g, "speech-engine", dictation, tr_both("Speech engine"))
             .keywords("gpu cpu vulkan cuda acceleration backend");
     }
-    c.add(g, "indicator", dictation, tr_both("Recording indicator"))
-        .about(tr("Dictation HUD"))
-        .keywords("hud overlay pill waveform position bottom top");
+    c.add(
+        g,
+        "recording-indicator",
+        dictation,
+        tr_both("Recording indicator"),
+    )
+    .about(tr("Dictation HUD"))
+    .keywords("hud overlay pill waveform position bottom top");
     if caps.terminal_paste {
         c.add(
             g,

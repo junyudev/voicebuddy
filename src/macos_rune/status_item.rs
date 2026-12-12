@@ -54,6 +54,7 @@ pub enum StatusItemAction {
     SelectModel(TranscriptionModelId),
     /// The Speech Model menu's Remote dictation row.
     SelectConsoleModel,
+    SelectVoiceBuddy,
     CancelModelPreparation,
     PasteLast,
     /// Labs › Copy dictation audio: the newest kept recording as a file on
@@ -138,6 +139,11 @@ objc2::define_class!(
         #[unsafe(method(selectConsoleModel:))]
         fn select_console_model(&self, _sender: &AnyObject) {
             let _ = self.ivars().actions.try_send(StatusItemAction::SelectConsoleModel);
+        }
+
+        #[unsafe(method(selectVoiceBuddy:))]
+        fn select_voice_buddy(&self, _sender: &AnyObject) {
+            let _ = self.ivars().actions.try_send(StatusItemAction::SelectVoiceBuddy);
         }
 
         #[unsafe(method(cancelModelPreparation:))]
@@ -736,6 +742,7 @@ struct StatusItemController {
     models_menu: Retained<NSMenu>,
     model_items: RefCell<Vec<(TranscriptionModelId, Retained<NSMenuItem>)>>,
     model_console: console::ConsoleMenuItem,
+    voice_buddy: Retained<NSMenuItem>,
     model_empty: Retained<NSMenuItem>,
     model_preparing: Retained<NSMenuItem>,
     model_cancel: Retained<NSMenuItem>,
@@ -774,6 +781,9 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
     models.setAutoenablesItems(false);
     let vocabulary = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Vocabulary"));
     vocabulary.setAutoenablesItems(false);
+    let cloud = sel!(selectVoiceBuddy:);
+    let voice_buddy = add_item(&models, &target, "VoiceBuddy Cloud", cloud, mtm);
+    models.addItem(&NSMenuItem::separatorItem(mtm));
     // General's Remote dictation card has no TranscriptionModelId: one row above them.
     let model_console = console::install(&models, &target, mtm);
     let model_empty = add_item(&models, &target, &no_models(), sel!(openModels:), mtm);
@@ -940,6 +950,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
             models_menu: models,
             model_items: RefCell::new(Vec::new()),
             model_console,
+            voice_buddy,
             model_empty,
             model_preparing,
             model_cancel,

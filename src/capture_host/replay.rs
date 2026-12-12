@@ -1717,6 +1717,7 @@ mod tests {
                 ..HotkeyModifiers::default()
             },
             key: Some(HotkeyKey {
+                native_mouse: None,
                 code: 15,
                 label: "R".into(),
             }),

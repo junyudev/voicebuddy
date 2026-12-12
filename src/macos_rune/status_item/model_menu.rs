@@ -40,7 +40,11 @@ fn lists_differ(current: &[TranscriptionModelId], entries: &[ModelMenuEntry]) ->
         .eq(entries.iter().map(|entry| entry.model))
 }
 
-pub fn update_transcription(entries: &[ModelMenuEntry], status: &PreparationStatus) {
+pub fn update_transcription(
+    backend: crate::dictation::backend::DictationBackend,
+    entries: &[ModelMenuEntry],
+    status: &PreparationStatus,
+) {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
@@ -49,6 +53,11 @@ pub fn update_transcription(entries: &[ModelMenuEntry], status: &PreparationStat
         let Some(controller) = controller.as_ref() else {
             return;
         };
+        let selected = backend == crate::dictation::backend::DictationBackend::VoiceBuddy;
+        controller
+            .voice_buddy
+            .setState(if selected { 1 } else { 0 });
+        controller.voice_buddy.setEnabled(!selected);
         let mut items = controller.model_items.borrow_mut();
         let current: Vec<_> = items.iter().map(|(model, _)| *model).collect();
         if lists_differ(&current, entries) {

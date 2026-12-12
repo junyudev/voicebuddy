@@ -145,6 +145,7 @@ fn binding(code: u16, label: &str) -> HotkeyBinding {
             ..HotkeyModifiers::default()
         },
         key: Some(HotkeyKey {
+            native_mouse: None,
             code,
             label: label.into(),
         }),

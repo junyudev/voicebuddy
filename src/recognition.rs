@@ -271,7 +271,12 @@ pub fn listen(
     #[cfg(hex_capture)]
     let mut capture_shortcut = crate::capture_host::CaptureShortcut::default();
     let (mut transcription_revision, _) = crate::app_settings::transcription_selection();
-    let mut prev_remote_enabled = crate::app_settings::runtime_enabled();
+    let remote_active = || {
+        crate::app_settings::runtime_enabled()
+            || crate::dictation::voice_buddy::current_backend()
+                != crate::dictation::backend::DictationBackend::Local
+    };
+    let mut prev_remote_enabled = remote_active();
     let mut personal_host_enabled = crate::personal_commands::host_needed(
         crate::app_settings::custom_transformations_selected(),
     );
@@ -804,13 +809,23 @@ pub fn listen(
             input.request_selection(next_microphone_revision, microphone.as_deref());
             microphone_revision = next_microphone_revision;
         }
-        let remote_enabled = crate::app_settings::runtime_enabled();
+        let remote_enabled = remote_active();
         let remote_turned_off = prev_remote_enabled && !remote_enabled;
         if remote_enabled && !prev_remote_enabled {
             dictation_worker.park();
         }
         prev_remote_enabled = remote_enabled;
         let (next_revision, selection) = crate::app_settings::transcription_selection();
+        if !input.is_recording()
+            && !hotkeys.any_recording()
+            && programmatic.is_none()
+            && let Some(job_id) =
+                dictation_worker.retry_failed(|| context.finish(&mut events).unwrap_or_default())
+        {
+            indicator.send(DictationIndicatorEvent::Queued {
+                job_id: job_id.value(),
+            });
+        }
         // While remote dictates, keep the local engine parked and remember new selections.
         if next_revision != transcription_revision || remote_turned_off {
             if remote_enabled {

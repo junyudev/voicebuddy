@@ -41,7 +41,7 @@ fn show(rt: &mut Runtime<Ui>, pane: Pane) {
 
 /// Rows that show the person's own things or a status, not a setting:
 /// the next meetings on their calendar, each keyboard input source and
-/// coding agent on this computer, and status lines.
+/// coding agent on this computer, shortcut permission hints, and status lines.
 fn not_a_setting(key: &str) -> bool {
     let numbered = |prefix: &str| {
         key.strip_prefix(prefix)
@@ -50,7 +50,10 @@ fn not_a_setting(key: &str) -> bool {
     numbered("upcoming")
         || numbered("input-source")
         || (key.starts_with("agent-") && !key.starts_with("agent-prompt"))
-        || matches!(key, "opencode-unavailable" | "scrawl-running-row")
+        || matches!(
+            key,
+            "mouse-access" | "opencode-unavailable" | "scrawl-running-row"
+        )
 }
 
 /// The heading of the section a row at `path` sits in, if any.
@@ -141,6 +144,8 @@ fn every_settings_row_can_be_found_by_its_title_and_section() {
 fn indexed_settings_focus_their_own_control_without_saving() {
     for scene in [
         "mac-settings",
+        "mac-voice-buddy-ready",
+        "mac-voice-buddy-missing",
         "windows-settings",
         "portal",
         "commands",

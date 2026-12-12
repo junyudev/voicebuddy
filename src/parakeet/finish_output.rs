@@ -30,13 +30,18 @@ pub(super) fn finish_output(
             target,
             result,
         } => {
-            let result = *result;
+            let result = if control.is_cancelled() {
+                Err("dictation was cancelled".into())
+            } else {
+                *result
+            };
             let processing = result
                 .as_ref()
                 .ok()
                 .and_then(|result| result.processing.clone());
             let result = result.and_then(|completed| {
                 super::output_history::deliver_completed(
+                    control.remote_job,
                     target,
                     completed,
                     remote_model,
