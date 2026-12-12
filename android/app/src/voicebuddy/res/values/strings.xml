@@ -1,0 +1,9 @@
+<resources>
+    <!-- Hex's strings VoiceBuddy words itself; app/build.gradle.kts renames Hex in the rest. -->
+    <string name="settings_privacy_line">What you type stays on this phone</string>
+    <string name="settings_privacy_detail">Dictation goes where Speech says: to VoiceBuddy Cloud, to OpenAI through your ChatGPT account, or nowhere when this phone does it. VoiceBuddy keeps no recordings, transcripts or keystrokes.</string>
+    <string name="settings_privacy_speech_recognizer">Speech recognizer for apps, in Labs, dictates where Speech says when an app asks Android’s speech recognizer for VoiceBuddy, and gives the text to that app, which handles it under its own policy. VoiceBuddy keeps no recording or copy.</string>
+    <string name="settings_privacy_speech_requests">Answer apps’ speech requests, in Labs, dictates where Speech says when an app or another keyboard asks for voice input and gives the text to that app, which handles it under its own policy. VoiceBuddy keeps no recording or copy.</string>
+    <string name="setup_keyboard_warning">Android warns about every keyboard you turn on. VoiceBuddy keeps what you type on this phone.</string>
+    <string name="setup_model_size">190 MB, one time</string>
+</resources>

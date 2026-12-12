@@ -38,10 +38,10 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.concurrent.Executors
 
-/** Hex Preview's update check, from its channel on GitHub (Play builds have none: src/play). It looks when the
- * app opens and at most once a day from the keyboard. Hex Preview installs nothing itself: Update opens the
- * release's APK on GitHub in the browser, which downloads it, and Android's own installer takes it from there,
- * asking the person and accepting only an APK signed with Hex Preview's key. */
+/** The update check of VoiceBuddy's download, from its channel (Play builds have none: src/play). It looks when the
+ * app opens and at most once a day from the keyboard. It installs nothing itself: Update opens the release's APK in
+ * the browser, which downloads it, and Android's own installer takes it from there, asking the person and accepting
+ * only an APK signed with VoiceBuddy's key. */
 internal object Updates {
     enum class Problem { Connection, Server }
     sealed interface State {
@@ -130,8 +130,8 @@ internal object Updates {
         }
     }
 
-    /** The person tapped Update: the browser downloads the release's APK from GitHub (Release only accepts a GitHub
-     * HTTPS address), and opening the download hands it to Android's installer. */
+    /** The person tapped Update: the browser downloads the release's APK (Release only accepts a file on
+     * VoiceBuddy's download host), and opening the download hands it to Android's installer. */
     fun update(context: Context) {
         val r = (flow.value as? State.Available)?.release ?: return
         val open = Intent(Intent.ACTION_VIEW, Uri.parse(r.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -165,7 +165,7 @@ internal object Updates {
                 auto = it; prefs(c).edit().putBoolean("automatic", it).apply()
             }
             Rule()
-            Entry(stringResource(R.string.updates_check_now), stringResource(R.string.updates_installed, info.versionName.orEmpty().substringBefore("-preview."), info.longVersionCode),
+            Entry(stringResource(R.string.updates_check_now), stringResource(R.string.updates_installed, info.versionName.orEmpty(), info.longVersionCode),
                 when (s) {
                     State.Checking -> stringResource(R.string.updates_checking)
                     State.Current -> stringResource(R.string.updates_current)

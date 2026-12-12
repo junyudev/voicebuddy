@@ -628,7 +628,7 @@ fn select_installed(
         || select_in_running_hex(selection, output),
         || match save_selection(selection) {
             Ok(message) => {
-                println!("{message}");
+                println!("{}", crate::brand::text(&message));
                 0
             }
             Err(error) => fail(&format!(
@@ -1383,7 +1383,7 @@ fn logs(process: bool, lines: usize, follow: bool) -> u8 {
 }
 
 fn fail(message: &str) -> u8 {
-    eprintln!("hex: {message}");
+    eprintln!("voicebuddy: {}", crate::brand::text(message));
     EXIT_REFUSED
 }
 

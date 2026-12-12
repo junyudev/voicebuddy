@@ -500,7 +500,7 @@ fn visible_capture_history_is_not_excluded_but_other_overlays_stay_out() {
         id,
         pid,
         owner: "Hex".into(),
-        title: "Hex screenshot history".into(),
+        title: "VoiceBuddy screenshot history".into(),
         bounds: [0.0, 0.0, 1140.0, 760.0],
         layer,
         alpha: 1.0,

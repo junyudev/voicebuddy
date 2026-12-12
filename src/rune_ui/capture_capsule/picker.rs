@@ -1366,7 +1366,7 @@ impl PickerOverlay {
             act,
             PickerRole {
                 kind: PickerKind::Annotate,
-                name: "Hex capture picker",
+                name: "VoiceBuddy capture picker",
                 screen_label: crate::desktop::i18n::tr("Full screen · Click to record"),
                 exclude_from_capture: !crate::capture_host::own_windows_recorded(),
                 prewarm: true,

@@ -22,7 +22,7 @@ fn frames() -> Vec<(u64, Shot)> {
     let cache = rune::ImageCache::new(Arc::new(|| {}));
     let bytes = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/packaging/linux/icons/hicolor/128x128/apps/anomaly.hex.png"
+        "/packaging/linux/icons/hicolor/128x128/apps/app.jyu.voicebuddy.png"
     ));
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::normalize_to_color8());

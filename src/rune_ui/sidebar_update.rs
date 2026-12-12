@@ -2,7 +2,7 @@
 //! switch, and under Restart to update what the staged dev build changed.
 
 use super::controls::PushSize;
-use super::sidebar::{FOOTER_LINE, SIDEBAR_PAD};
+use super::sidebar::{CREDIT_KEY, FOOTER_LINE, SIDEBAR_PAD};
 use super::sidebar_v2::footer_pad;
 use super::*;
 use rune::{Color, TextStyle};
@@ -103,12 +103,12 @@ pub(super) fn control(ui: &Ui, p: Paint) -> Option<El> {
     Some(
         col()
             .key("sidebar-update-held")
-            .gap(SIDEBAR_PAD)
+            .gap(4.0)
             .child(button.description(reason))
             .child(
                 text(reason)
                     .key("sidebar-update-reason")
-                    .font(p.description())
+                    .font(p.meta())
                     .color(p.muted())
                     .wrap()
                     .px(footer_pad(p))
@@ -156,7 +156,7 @@ pub(super) fn notes(ui: &Ui, p: Paint, cx: &Cx<Ui>) -> Option<El> {
         let version = cx
             .layout_size("version-and-quit")
             .map_or(FOOTER_LINE, |r| r[1]);
-        let credit = cx.layout_size("built-with-opencode").map_or(0.0, |r| r[1]);
+        let credit = cx.layout_size(CREDIT_KEY).map_or(0.0, |r| r[1]);
         // Two insets around the divider and one below the footer.
         let room = cx.window_size().1
             - nav_end
@@ -353,7 +353,7 @@ mod tests {
                     "nav-whats-new-slot"
                 });
                 let footer = rect("sidebar-update-held");
-                let credit = rect("built-with-opencode");
+                let credit = rect(CREDIT_KEY);
                 let reason = rect("sidebar-update-reason");
                 assert!(
                     nav[1] + nav[3] <= footer[1],
@@ -385,6 +385,7 @@ mod tests {
             return;
         };
         let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
+        let mut misses = Vec::new();
         for dark in [false, true] {
             let theme = if dark { "dark" } else { "light" };
             let name = format!("rune-update-meeting-{theme}");
@@ -392,7 +393,7 @@ mod tests {
                 system_dark: dark,
                 scale: 2.0,
             };
-            let size = (METRICS.sidebar_w, 84.0);
+            let size = (METRICS.sidebar_w, 100.0);
             let mut rt = offscreen::runtime(
                 scenes::staged_update(Some(MeetingHold::Recording)),
                 |ui, cx| {
@@ -412,8 +413,12 @@ mod tests {
             rt.set_font_smoothing(rune::FontSmoothing::Windfoil);
             let (w, h) = ((size.0 * 2.0) as u32, (size.1 * 2.0) as u32);
             let pixels = offscreen::draw(&gpu, &mut rt, w, h);
-            offscreen::compare_golden(&name, &folder.join(format!("{name}.png")), w, h, &pixels)
-                .unwrap();
+            if let Err(miss) =
+                offscreen::compare_golden(&name, &folder.join(format!("{name}.png")), w, h, &pixels)
+            {
+                misses.push(miss);
+            }
         }
+        assert!(misses.is_empty(), "{}", misses.join("\n"));
     }
 }

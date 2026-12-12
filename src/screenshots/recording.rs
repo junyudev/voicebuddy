@@ -1,7 +1,7 @@
 //! A Screenshots recording once written: the recorded movie and its sound
 //! tracks live in Annotate's staging bundle, separate from the delivery
 //! pipeline's private owner-only backing. The pipeline muxes once into that
-//! backing, exports it as "Hex Recording … .mp4" when asked, copies the movie
+//! backing, exports it as "VoiceBuddy Recording … .mp4" when asked, copies the movie
 //! URL, shows a card from the first frame, and opens the video editor when
 //! selected. If muxing or a requested save fails, the staging bundle is kept
 //! as the only recoverable original with audio; when Save is off it is kept
@@ -830,7 +830,7 @@ mod tests {
         let second = crate::screenshots::save::copy_recording(&folder, &private).unwrap();
         let name = first.file_name().unwrap().to_string_lossy().into_owned();
         assert!(
-            name.starts_with("Hex Recording ") && name.ends_with(".mp4"),
+            name.starts_with("VoiceBuddy Recording ") && name.ends_with(".mp4"),
             "{name}"
         );
         assert_ne!(first, second);

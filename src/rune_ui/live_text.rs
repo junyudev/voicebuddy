@@ -255,7 +255,7 @@ pub(crate) type Place = fn() -> Spot;
 /// turned on after launch and an unprewarmed plate reappears for a frame with
 /// the last dictation's words (#1075).
 pub(crate) fn install<S: 'static>(app: &mut rune::App<S>, place: Place) {
-    let spec = OverlaySpec::new("Hex live text", SIZE, view)
+    let spec = OverlaySpec::new("VoiceBuddy live text", SIZE, view)
         // Live words stay 560 x 44; failure plates grow to fit wrapped text.
         .fit_content_height()
         .max_size((SIZE.0, FAILURE_MAX_HEIGHT))

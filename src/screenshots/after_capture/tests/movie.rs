@@ -56,7 +56,7 @@ fn movie_delivery_muxes_once_and_shares_one_id_across_all_consumers() {
             .file_name()
             .unwrap()
             .to_string_lossy()
-            .starts_with("Hex Recording ")
+            .starts_with("VoiceBuddy Recording ")
     );
     assert_eq!(std::fs::read(&export).unwrap(), b"movie");
     assert!(report.failures.is_empty());

@@ -36,11 +36,11 @@ const SESSION: &str = "org.freedesktop.portal.Session";
 /// app_id and X11 WM_CLASS. GNOME's shortcuts provider before 51 rejects ids
 /// that are not reverse-DNS (#579), so this matches the macOS bundle
 /// identifier.
-pub(crate) const APP_ID: &str = "anomaly.hex";
+pub(crate) const APP_ID: &str = "app.jyu.voicebuddy";
 /// The app id and entry name before #579.
-const LEGACY_APP_ID: &str = "hex";
-const LEGACY_ENTRY: &str = "hex.desktop";
-const MANAGED_MARK: &str = "X-Hex-Managed=true";
+const LEGACY_APP_ID: &str = "voicebuddy";
+const LEGACY_ENTRY: &str = "voicebuddy.desktop";
+const MANAGED_MARK: &str = "X-VoiceBuddy-Managed=true";
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
 /// A request can wait for the user to approve a desktop dialog.
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -840,7 +840,7 @@ fn moved_entry(old: &str) -> String {
 /// `NoDisplay`, not `Hidden`: the portal refuses an app whose entry is Hidden.
 fn desktop_entry(executable: &str, hidden: bool) -> String {
     format!(
-        "[Desktop Entry]\nType=Application\nName=Hex\nComment=Local voice dictation\nExec={}\nIcon={APP_ID}\nTerminal=false\nCategories=Utility;Accessibility;\nStartupWMClass={APP_ID}\nX-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2\n{}{MANAGED_MARK}\n",
+        "[Desktop Entry]\nType=Application\nName=VoiceBuddy\nComment=Local voice dictation\nExec={}\nIcon={APP_ID}\nTerminal=false\nCategories=Utility;Accessibility;\nStartupWMClass={APP_ID}\nX-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2\n{}{MANAGED_MARK}\n",
         exec_argument(executable),
         if hidden { "NoDisplay=true\n" } else { "" }
     )
@@ -1148,10 +1148,10 @@ fn superseded_kde_actions<'a>(
 }
 
 /// What the log says when the session has no shortcuts portal at startup.
-pub(crate) const MISSING_SHORTCUTS_PORTAL: &str = "no GlobalShortcuts portal; dictation follows the hex commands, \
-which reach the service listener (`hex start`) but not a foreground `hex dictate`. \
+pub(crate) const MISSING_SHORTCUTS_PORTAL: &str = "no GlobalShortcuts portal; dictation follows the voicebuddy commands, \
+which reach the service listener (`voicebuddy start`) but not a foreground `voicebuddy dictate`. \
 If this desktop has one, xdg-desktop-portal may have started before the desktop session and picked the wrong \
-backend: restart it (systemctl --user restart xdg-desktop-portal) and Hex binds its shortcuts at its next check";
+backend: restart it (systemctl --user restart xdg-desktop-portal) and VoiceBuddy binds its shortcuts at its next check";
 
 /// Looks for the shortcuts portal again from time to time, after 15 s and
 /// then doubling up to every 2 minutes. A portal started before the
@@ -1360,7 +1360,7 @@ mod tests {
         assert!(desktop_entry("/opt/hex", false).contains("\nExec=\"/opt/hex\"\n"));
         assert!(!desktop_entry("/opt/hex", false).contains("NoDisplay"));
         assert!(desktop_entry("/opt/hex", true).contains("\nNoDisplay=true\n"));
-        assert!(desktop_entry("/opt/hex", false).contains("\nStartupWMClass=anomaly.hex\n"));
+        assert!(desktop_entry("/opt/hex", false).contains("\nStartupWMClass=app.jyu.voicebuddy\n"));
         assert!(
             desktop_entry("/opt/hex", false)
                 .contains("\nX-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2\n")
@@ -1369,10 +1369,10 @@ mod tests {
 
     #[test]
     fn a_moved_entry_keeps_its_commands_and_names_the_window_class() {
-        let old = "[Desktop Entry]\nName=Hex\nExec=\"/home/a/.local/bin/hex\"\nStartupWMClass=hex\nX-Hex-Managed=true\n\n[Desktop Action quit]\nExec=\"/home/a/.local/bin/hex\" quit\n";
+        let old = "[Desktop Entry]\nName=VoiceBuddy\nExec=\"/home/a/.local/bin/hex\"\nStartupWMClass=voicebuddy\nX-VoiceBuddy-Managed=true\n\n[Desktop Action quit]\nExec=\"/home/a/.local/bin/hex\" quit\n";
         assert_eq!(
             moved_entry(old),
-            "[Desktop Entry]\nX-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2\nStartupWMClass=anomaly.hex\nName=Hex\nExec=\"/home/a/.local/bin/hex\"\nX-Hex-Managed=true\n\n[Desktop Action quit]\nExec=\"/home/a/.local/bin/hex\" quit\n"
+            "[Desktop Entry]\nX-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2\nStartupWMClass=app.jyu.voicebuddy\nName=VoiceBuddy\nExec=\"/home/a/.local/bin/hex\"\nX-VoiceBuddy-Managed=true\n\n[Desktop Action quit]\nExec=\"/home/a/.local/bin/hex\" quit\n"
         );
     }
 
@@ -1390,21 +1390,20 @@ mod tests {
         (root, entries)
     }
 
-    const OLD: &str =
-        "[Desktop Entry]\nName=Hex\nExec=\"/home/a/.local/bin/hex\"\nX-Hex-Managed=true\n";
+    const OLD: &str = "[Desktop Entry]\nName=VoiceBuddy\nExec=\"/home/a/.local/bin/hex\"\nX-VoiceBuddy-Managed=true\n";
 
     #[test]
     fn entries_hex_wrote_name_its_icon() {
         let (root, entries) = entries("icon");
         std::fs::write(
             entries.entry(),
-            "[Desktop Entry]\nIcon=audio-input-microphone\nX-Hex-Managed=true\n",
+            "[Desktop Entry]\nIcon=audio-input-microphone\nX-VoiceBuddy-Managed=true\n",
         )
         .unwrap();
         entries.tidy().unwrap();
         let named = std::fs::read_to_string(entries.entry()).unwrap();
-        assert!(named.contains("\nIcon=anomaly.hex\n"), "{named}");
-        assert!(desktop_entry("/opt/hex", false).contains("\nIcon=anomaly.hex\n"));
+        assert!(named.contains("\nIcon=app.jyu.voicebuddy\n"), "{named}");
+        assert!(desktop_entry("/opt/hex", false).contains("\nIcon=app.jyu.voicebuddy\n"));
         // Someone else's entry keeps its icon.
         std::fs::write(entries.entry(), "[Desktop Entry]\nIcon=mine\n").unwrap();
         entries.tidy().unwrap();
@@ -1419,12 +1418,12 @@ mod tests {
     #[test]
     fn an_old_managed_entry_moves_to_the_app_id() {
         let (root, entries) = entries("move");
-        std::fs::write(entries.applications.join("hex.desktop"), OLD).unwrap();
+        std::fs::write(entries.applications.join("voicebuddy.desktop"), OLD).unwrap();
         assert_eq!(entries.ensure("/opt/hex").unwrap(), Some(entries.entry()));
-        assert!(!entries.applications.join("hex.desktop").exists());
+        assert!(!entries.applications.join("voicebuddy.desktop").exists());
         let moved = std::fs::read_to_string(entries.entry()).unwrap();
         assert!(moved.contains("Exec=\"/home/a/.local/bin/hex\"\n"));
-        assert!(moved.contains("StartupWMClass=anomaly.hex\n"));
+        assert!(moved.contains("StartupWMClass=app.jyu.voicebuddy\n"));
         assert!(moved.contains("X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2\n"));
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -1437,7 +1436,7 @@ mod tests {
         let program = program.to_str().unwrap();
         let exec = exec_argument(program);
         let original = format!(
-            "[Desktop Entry]\nName=Custom Hex\nExec={exec}\nIcon=anomaly.hex\nStartupWMClass=custom.hex\nX-Keep=unchanged\nX-Hex-Managed=true\n\n[Desktop Action quit]\nExec={exec} quit\n"
+            "[Desktop Entry]\nName=Custom VoiceBuddy\nExec={exec}\nIcon=app.jyu.voicebuddy\nStartupWMClass=custom.hex\nX-Keep=unchanged\nX-VoiceBuddy-Managed=true\n\n[Desktop Action quit]\nExec={exec} quit\n"
         );
         std::fs::write(entries.entry(), &original).unwrap();
         let expected = original.replacen(
@@ -1482,7 +1481,7 @@ mod tests {
     #[test]
     fn entries_hex_did_not_write_stay() {
         let (root, entries) = entries("unmanaged");
-        let user = entries.applications.join("hex.desktop");
+        let user = entries.applications.join("voicebuddy.desktop");
         std::fs::write(&user, "[Desktop Entry]\nName=Mine\n").unwrap();
         std::os::unix::fs::symlink(&user, entries.entry()).unwrap();
         entries.ensure("/opt/hex").unwrap();
@@ -1504,7 +1503,7 @@ mod tests {
     #[test]
     fn a_stranded_fallback_follows_hex() {
         let (root, entries) = entries("repoint");
-        let program = root.join("hex");
+        let program = root.join("voicebuddy");
         std::fs::write(&program, "").unwrap();
         let program = program.to_str().unwrap();
         let target = root.join("new-hex");
@@ -1530,7 +1529,7 @@ mod tests {
         );
         // A package ships Hex's entry now: the stranded fallback goes.
         std::fs::write(
-            entries.system[0].join("anomaly.hex.desktop"),
+            entries.system[0].join("app.jyu.voicebuddy.desktop"),
             "[Desktop Entry]\n",
         )
         .unwrap();
@@ -1567,7 +1566,7 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
         let (root, provided) = entries("provided");
         std::fs::write(
-            provided.system[0].join("anomaly.hex.desktop"),
+            provided.system[0].join("app.jyu.voicebuddy.desktop"),
             "[Desktop Entry]\n",
         )
         .unwrap();
@@ -1582,7 +1581,7 @@ mod tests {
         // The user's own directory listed in XDG_DATA_DIRS is not a package.
         assert_eq!(entries.system.len(), 1);
         std::fs::write(
-            entries.applications.join("hex.desktop"),
+            entries.applications.join("voicebuddy.desktop"),
             "[Desktop Entry]\n",
         )
         .unwrap();
@@ -1595,7 +1594,7 @@ mod tests {
         assert_eq!(entries.ensure("/opt/hex").unwrap(), None);
         assert!(entries.entry().exists());
         std::fs::write(
-            entries.system[0].join("anomaly.hex.desktop"),
+            entries.system[0].join("app.jyu.voicebuddy.desktop"),
             "[Desktop Entry]\n",
         )
         .unwrap();
@@ -1671,7 +1670,7 @@ mod tests {
                 action.to_string(),
             ]
         };
-        let legacy = vec![id("hex", "dictation")];
+        let legacy = vec![id("voicebuddy", "dictation")];
         let current = vec![
             id(APP_ID, "dictation-ALT-space"),
             id(APP_ID, "dictation-CTRL-ALT-space"),
@@ -1686,7 +1685,7 @@ mod tests {
         assert_eq!(
             removed,
             vec![
-                ("hex", "dictation"),
+                ("voicebuddy", "dictation"),
                 (APP_ID, "cancel"),
                 (APP_ID, "cancel-dictation"),
                 (APP_ID, "dictation-ALT-space"),

@@ -1,0 +1,7 @@
+<resources>
+    <string name="settings_privacy_line">Yazdıklarınız bu telefonda kalır</string>
+    <string name="settings_privacy_detail">Dikte, Konuşma tanıma’da seçtiğiniz yere gider: VoiceBuddy Cloud’a, ChatGPT hesabınızla OpenAI’a ya da telefon kendisi yapıyorsa hiçbir yere. VoiceBuddy kayıt, döküm veya tuş vuruşu saklamaz.</string>
+    <string name="settings_privacy_speech_recognizer">Labs’taki “Uygulamalar için konuşma tanıyıcı”, bir uygulama Android’in konuşma tanıyıcısından VoiceBuddy’yi istediğinde Konuşma tanıma’da seçtiğiniz yerde dikte eder ve metni o uygulamaya verir; uygulama metni kendi politikasına göre işler. VoiceBuddy kayıt veya kopya tutmaz.</string>
+    <string name="settings_privacy_speech_requests">Labs’taki “Uygulamaların konuşma isteklerini yanıtla”, bir uygulama veya başka bir klavye sesli giriş istediğinde Konuşma tanıma’da seçtiğiniz yerde dikte eder ve metni o uygulamaya verir; uygulama metni kendi politikasına göre işler. VoiceBuddy kayıt veya kopya tutmaz.</string>
+    <string name="setup_model_size">190 MB, bir kez indirilir</string>
+</resources>

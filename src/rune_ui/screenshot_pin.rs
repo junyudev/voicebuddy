@@ -355,7 +355,7 @@ fn build(image: Image, [w, h]: [u32; 2], history: Option<HistoryPin>) -> (Overla
     );
     let mut window = WindowId::default();
     let spec = OverlaySpec::new(
-        "Hex screenshot pin",
+        "VoiceBuddy screenshot pin",
         (frame[2] as f32, frame[3] as f32),
         view,
     )

@@ -654,7 +654,7 @@ fn footer(ui: &Ui, p: Paint, cx: &Cx<Ui>) -> El {
         .children(sidebar_update::notes(ui, p, cx))
         .children(sidebar_update::blocked(ui, p))
         .child(version)
-        .children(built_with_opencode(p))
+        .child(built_with_nodex(p))
 }
 
 /// The manual update check: a faint refresh glyph as tall as the footer's
@@ -703,55 +703,50 @@ const CHECK_ICON: f32 = 12.0;
 /// Labs › New settings window: room on either side of the refresh glyph.
 const CHECK_PAD: f32 = 4.0;
 
-/// OpenCode's site: where the credit at the foot of the sidebar goes.
-const OPENCODE_URL: &str = "https://opencode.ai";
+/// Nodex's site: where the credit at the foot of the sidebar goes.
+const NODEX_URL: &str = "https://nodex.jyu.app";
+pub(super) const CREDIT_KEY: &str = "built-with-nodex";
 
-/// The credit at the foot of the sidebar: faint words with OpenCode's name
-/// set in medium weight at muted contrast, wherever a translation puts it.
-/// The whole line is the link, and an organization that locks OpenCode
-/// processing off does not show it at all. Labs › New settings window sets
-/// the whole line alike.
-fn built_with_opencode(p: Paint) -> Option<El> {
-    if crate::policy::Policy::current().locks(crate::policy::Lock::OpenCodeProcessing) {
-        return None;
-    }
+/// The credit at the foot of the sidebar: faint words with Nodex's name set
+/// in medium weight at muted contrast, wherever a translation puts it. The
+/// whole line is the link. It reuses upstream's translated OpenCode credit,
+/// so every language names Nodex without a table of its own.
+fn built_with_nodex(p: Paint) -> El {
     let c = &p.k.c;
-    let words = tr("Built with OpenCode");
-    let name = words.find("OpenCode").filter(|_| !p.rows_v2).map(|start| {
-        rune::Span::new(start, start + "OpenCode".len())
+    let words = tr("Built with OpenCode").replace("OpenCode", "Nodex");
+    let name = words.find("Nodex").filter(|_| !p.rows_v2).map(|start| {
+        rune::Span::new(start, start + "Nodex".len())
             .weight(p.k.ty.small_medium.weight)
             .color(c.text_muted)
     });
-    Some(
-        row()
-            .key("built-with-opencode")
-            .h(FOOTER_LINE)
-            .px(sidebar_v2::footer_pad(p))
-            .center_y()
-            .self_start()
-            .radius(p.k.radius.sm)
-            .role("link")
-            .label(words)
-            .hover(c.hover)
-            .press(c.pressed)
-            .focusable(true)
-            .focus_ring(2.0, -2.0, c.border_focus)
-            .on_press(|ui: &mut Ui| {
-                if ui.live()
-                    && let Err(error) = crate::desktop::opencode_catalog::open_url(OPENCODE_URL)
-                {
-                    ui.error = Some(format!("{error:#}"));
-                }
-            })
-            .child(
-                text(words)
-                    .key("label")
-                    .font(p.k.ty.small)
-                    .color(p.muted())
-                    .spans(Vec::from_iter(name))
-                    .truncate(),
-            ),
-    )
+    row()
+        .key(CREDIT_KEY)
+        .h(FOOTER_LINE)
+        .px(sidebar_v2::footer_pad(p))
+        .center_y()
+        .self_start()
+        .radius(p.k.radius.sm)
+        .role("link")
+        .label(words.clone())
+        .hover(c.hover)
+        .press(c.pressed)
+        .focusable(true)
+        .focus_ring(2.0, -2.0, c.border_focus)
+        .on_press(|ui: &mut Ui| {
+            if ui.live()
+                && let Err(error) = crate::desktop::opencode_catalog::open_url(NODEX_URL)
+            {
+                ui.error = Some(format!("{error:#}"));
+            }
+        })
+        .child(
+            text(words)
+                .key("label")
+                .font(p.k.ty.small)
+                .color(p.muted())
+                .spans(Vec::from_iter(name))
+                .truncate(),
+        )
 }
 
 /// The version itself links to what changed since this build.

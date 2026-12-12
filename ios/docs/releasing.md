@@ -1,6 +1,8 @@
 # Internal TestFlight releases
 
-Part of [Hex for iPhone](../README.md).
+Part of [Hex for iPhone](../README.md). VoiceBuddy uploads with
+[`ios/scripts/testflight.sh`](../scripts/testflight.sh) instead
+([releasing](../../docs/features/release.md#iphone)); this page is upstream's.
 
 Versions, tags and the Xcode Cloud workflow that ships Hex to TestFlight.
 

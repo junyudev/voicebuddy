@@ -178,7 +178,7 @@ pub(crate) fn install<S: 'static>(app: &mut rune::App<S>) {
 }
 
 fn spec() -> OverlaySpec<TimerState> {
-    OverlaySpec::new("Hex screenshot countdown", SIZE, view)
+    OverlaySpec::new("VoiceBuddy screenshot countdown", SIZE, view)
         .edge(ScreenEdge::Bottom)
         .margin(BOTTOM_MARGIN)
         .align(Align::Center)

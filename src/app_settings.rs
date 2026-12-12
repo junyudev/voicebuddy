@@ -474,7 +474,7 @@ const SCREENSHOT_FREEZE_MIGRATION: &str = "screenshot-freeze-default";
 /// ID may carry onboarding finished under grants macOS no longer gives the
 /// new identity; the macOS launch checks setup once
 /// (`onboarding::recheck_after_identity_change`).
-const ANOMALY_IDENTITY_MIGRATION: &str = "anomaly-hex-identity";
+const ANOMALY_IDENTITY_MIGRATION: &str = "voicebuddy-identity";
 const MIGRATIONS: &[&str] = &[
     STREAMING_ENGLISH_MIGRATION,
     #[cfg(hex_capture)]
@@ -2536,7 +2536,7 @@ mod tests {
             settings
                 .meetings
                 .resolved_output_folder()
-                .ends_with("Hex Meetings")
+                .ends_with("VoiceBuddy Meetings")
         );
         assert!(settings.text_replacements.is_empty());
     }

@@ -3,10 +3,10 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key>
-  <string>anomaly.hex.scrawl-helper</string>
+  <string>app.jyu.voicebuddy.scrawl-helper</string>
   <key>CFBundleName</key>
-  <string>Hex</string>
+  <string>VoiceBuddy</string>
   <key>NSCameraUsageDescription</key>
-  <string>Hex uses your camera when you add it to a screen recording. Camera access also lets Hex mirror and record a connected iPhone's screen.</string>
+  <string>VoiceBuddy uses your camera when you add it to a screen recording. Camera access also lets VoiceBuddy mirror and record a connected iPhone's screen.</string>
 </dict>
 </plist>

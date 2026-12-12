@@ -230,7 +230,7 @@ fn search_finds_general_rows_by_the_labs_names_and_groups() {
         ),
         ("Dictation sounds", "General › While dictating", "sound-set"),
         (
-            "Use Hex from your coding agent",
+            "Use VoiceBuddy from your coding agent",
             "General › Agents",
             "agent-step-install",
         ),

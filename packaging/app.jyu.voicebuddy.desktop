@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=VoiceBuddy
+Comment=Local voice dictation
+Exec=@HEX_BIN@
+Icon=app.jyu.voicebuddy
+Terminal=false
+Categories=Utility;Accessibility;
+StartupNotify=true
+StartupWMClass=app.jyu.voicebuddy
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
+Actions=quit;
+
+[Desktop Action quit]
+Name=Quit VoiceBuddy
+Exec=@HEX_BIN@ quit

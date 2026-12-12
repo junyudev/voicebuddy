@@ -9,8 +9,8 @@ import { fixtureEndpoint, helper, options, processIsAlive, withTempDir } from ".
 
 describe("Promise client", () => {
   it.each([
-    ["{", "startup-failed", "Could not read the running HEX endpoint"],
-    ["null", "invalid-handshake", "HEX discovery contained an invalid endpoint"],
+    ["{", "startup-failed", "Could not read the running VoiceBuddy endpoint"],
+    ["null", "invalid-handshake", "VoiceBuddy discovery contained an invalid endpoint"],
     ["{}", "invalid-handshake", "HEX returned an invalid startup handshake"],
     [JSON.stringify({ port: "bad", token: "", apiVersion: "2", pid: 1 }), "invalid-handshake", "HEX returned an invalid service URL"],
   ])("preserves discovery errors for %s without making a request", async (contents, code, message) => {
@@ -146,7 +146,7 @@ describe("Promise client", () => {
     await host.close()
     await expect(create({
       command: [process.execPath, "-e", `process.stdout.write("x".repeat(20 * 1024) + "\\n")`],
-    })).rejects.toMatchObject({ code: "invalid-handshake", message: "HEX startup handshake exceeded its byte limit" })
+    })).rejects.toMatchObject({ code: "invalid-handshake", message: "VoiceBuddy startup handshake exceeded its byte limit" })
   })
 
   it("reports an early helper exit", async () => {

@@ -1071,7 +1071,7 @@ fn unsaved_name(folder: &std::path::Path, extension: &str) -> String {
         extension,
     );
     #[cfg(not(target_os = "macos"))]
-    let path = folder.join(format!("Hex Screenshot.{extension}"));
+    let path = folder.join(format!("VoiceBuddy Screenshot.{extension}"));
     path.file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
@@ -1243,7 +1243,7 @@ pub(crate) fn install<S: 'static>(app: &mut rune::App<S>) {
         poll: Some(poll),
         on_key: Some(on_key),
         min_size: Some((1.0, 1.0)),
-        ..AppSpec::new("Hex", (MIN_W, 360.0), Editor::default, view::view)
+        ..AppSpec::new("VoiceBuddy", (MIN_W, 360.0), Editor::default, view::view)
     };
     let secondary = App::new(spec).windowless();
     // `options` resets `MacWindowOptions`, so apply it before `macos_window`.
