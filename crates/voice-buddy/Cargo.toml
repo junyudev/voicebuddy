@@ -27,11 +27,19 @@ opus = "0.4"
 crossbeam-queue = "0.3"
 futures-util = { version = "0.3", features = ["sink"] }
 tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros"] }
-tokio-websockets = { version = "0.13.3", features = ["client", "server", "sha1_smol", "getrandom", "native-tls"] }
+tokio-websockets = { version = "0.13.3", features = ["client", "server", "sha1_smol", "getrandom"] }
 tracing = "0.1"
 
 # Excluded workspace packages cannot have dev-dependencies when tested with -p.
 hound = { version = "3.5", optional = true }
+
+# The OS's TLS, except on Android, where native-tls would need its own OpenSSL.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+tokio-websockets = { version = "0.13.3", features = ["native-tls"] }
+[target.'cfg(target_os = "android")'.dependencies]
+tokio-websockets = { version = "0.13.3", features = ["ring", "rustls-webpki-roots"] }
+# Its ring feature is the crypto rustls runs on; without one the first connection panics.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [[example]]
 name = "live"

@@ -103,6 +103,7 @@ fn finish_hands_free(
         pressed_cold,
         print,
         raw,
+        action == crate::suppression::HotkeyAction::FinishEnhanced,
         phrase,
         FinishTail::After(POST_RELEASE_TAIL),
     )

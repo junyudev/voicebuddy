@@ -28,7 +28,7 @@ use crate::linux::input::{
 };
 use crate::linux::paste::LinuxPaster;
 use crate::linux::rune_hud::LinuxIndicator;
-use crate::transcription::engine::{PendingTranscript, TranscriptionEngine};
+use crate::transcription::engine::TranscriptionEngine;
 use crate::transcription::local_transcriber::LocalTranscriber;
 use crate::transcription::remote::{CaptureOrigin, RemoteCapture};
 
@@ -53,6 +53,7 @@ pub(crate) fn wake() {
 mod finish;
 mod gap;
 mod output;
+mod retry;
 mod shortcuts;
 mod typing;
 
@@ -104,11 +105,17 @@ struct Job {
 /// A remote capture becomes a request only in the output worker, so
 /// attachments and the remote queue never hold the hotkey thread.
 enum JobTranscript {
-    Local(PendingTranscript),
+    Prepared(Box<crate::dictation::remote::Transcript>),
     Remote {
         capture: Box<crate::transcription::remote::RemoteCapture>,
         samples: Vec<f32>,
     },
+}
+
+impl From<crate::dictation::remote::Transcript> for JobTranscript {
+    fn from(transcript: crate::dictation::remote::Transcript) -> Self {
+        Self::Prepared(Box::new(transcript))
+    }
 }
 
 enum OutputJob {
@@ -944,6 +951,13 @@ pub(crate) fn run(
                 _ => {}
             }
         }
+        let idle = !capture.is_recording()
+            && !start_pending
+            && finishing.is_none()
+            && !service.is_active();
+        if retry::queue_retry(&engine, &jobs, &mut pending, idle)? {
+            events.dictation(DictationPhase::Transcribing, "")?;
+        }
         while let Ok(done) = results.try_recv() {
             let OutputResult {
                 kind,
@@ -1226,7 +1240,11 @@ pub(crate) fn run(
                 let finishing_remote = finishing
                     .as_ref()
                     .is_some_and(|finish| finish.remote.is_some());
-                if recording_remote.is_none() && !finishing_remote && !service.console_pinned() {
+                if service.is_active() {
+                    if !service.console_pinned() {
+                        capture.begin_stream(&engine);
+                    }
+                } else if recording_remote.is_none() && !finishing_remote {
                     stream_when_due(&mut capture, &engine, toggle);
                 }
                 if let Some(partial) = capture.report_live_text() {
@@ -1434,6 +1452,15 @@ mod tests {
     use crate::transcription::engine::Command;
 
     const PRE_ROLL: Duration = Duration::from_millis(450);
+
+    /// Dictation goes to the local model: no speech service is chosen, so a
+    /// missing model fails in the engine instead of waiting for setup.
+    fn local_dictation() {
+        crate::dictation::voice_buddy::configure(&AppSettings {
+            dictation_backend: crate::dictation::backend::DictationBackend::Local,
+            ..AppSettings::default()
+        });
+    }
 
     fn capture_time() -> CaptureInstant {
         CaptureInstant::from_nanos(60_000_000_000)
@@ -1715,6 +1742,7 @@ mod tests {
 
     #[test]
     fn a_release_finishes_its_stream_with_the_complete_clip() {
+        local_dictation();
         let (engine, commands) = TranscriptionEngine::for_test();
         let (mut events, path) = event_log();
         let (jobs, queued) = mpsc::sync_channel(2);
@@ -1887,6 +1915,7 @@ mod tests {
 
     #[test]
     fn a_model_that_cannot_stream_transcribes_the_whole_clip_after_release() {
+        local_dictation();
         let (engine, commands) = TranscriptionEngine::for_test_without_streaming();
         let (mut events, path) = event_log();
         let (jobs, queued) = mpsc::sync_channel(2);
@@ -2054,6 +2083,7 @@ mod tests {
             Default::default(),
             None,
             true,
+            Default::default(),
         );
 
         assert!(result.is_err(), "the failed paste is still reported");

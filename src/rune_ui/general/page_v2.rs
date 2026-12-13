@@ -26,6 +26,8 @@ const GROUPS: &[(&str, &[&str])] = &[
             "dictation-shortcut",
             "shortcut-mode",
             "dictation-side",
+            "enhanced-dictation",
+            "enhanced-shortcut",
             "cancel-shortcut",
             "second-dictation-shortcut",
             "model-switch",
@@ -55,6 +57,7 @@ const GROUPS: &[(&str, &[&str])] = &[
         &[
             "speech",
             "voice-buddy",
+            "gpt",
             "remote-dictation-row",
             "transcription-language",
             "chinese",
@@ -87,6 +90,7 @@ const GROUPS: &[(&str, &[&str])] = &[
             "launch-at-login",
             "enable-on-launch",
             "dock-icon",
+            "prompts",
             "interface-language",
             "update-channel",
             "terminal-paste",
@@ -476,6 +480,7 @@ mod tests {
         for key in [
             "speech",
             "voice-buddy",
+            "gpt",
             "remote-dictation-row",
             "transcription-language",
             "transcription",

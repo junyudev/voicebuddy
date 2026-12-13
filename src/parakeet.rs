@@ -25,7 +25,6 @@ use crate::history::HistoryKind;
 #[cfg(test)]
 use crate::paste::PasteMode;
 use crate::paste::Paster;
-use crate::transcription::PendingTranscription;
 use crate::transcription::WarmTranscriber;
 use crate::transcription::engine::TranscriptionEngine;
 use crate::transcription::gguf_session::{OfflineGgufSession, output_truncated};
@@ -227,6 +226,11 @@ impl OutputJob {
 #[derive(Default)]
 struct JobControl {
     remote_job: bool,
+    /// GPT wrote the text: chosen, or standing in for VoiceBuddy Cloud.
+    gpt_answered: AtomicBool,
+    /// What GPT's request cost, recorded with the History entry it writes.
+    #[cfg(target_os = "macos")]
+    gpt_usage: Mutex<Option<crate::dictation::gpt::usage::Usage>>,
     cancelled: AtomicBool,
     remote: Mutex<Option<voice_buddy::Canceller>>,
     /// A printing stop's reply; dropping the job unanswered tells it the
@@ -237,6 +241,14 @@ struct JobControl {
 impl JobControl {
     fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Acquire)
+    }
+    /// The cloud that wrote the text, as History names it; none when local.
+    fn cloud_name(&self) -> Option<String> {
+        #[cfg(target_os = "macos")]
+        if self.gpt_answered.load(Ordering::Acquire) {
+            return Some(crate::dictation::gpt::name());
+        }
+        self.remote_job.then(|| "VoiceBuddy Cloud".to_owned())
     }
     fn answer_print(&self, transcript: crate::control::PrintedTranscript) {
         if let Some(reply) = self

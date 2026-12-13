@@ -265,12 +265,41 @@ fn general(ui: &Ui, c: &mut Catalog) {
         .keywords("raw plain verbatim hotkey keybind skip");
     }
     let cloud = voice_buddy::chosen(ui);
-    if caps.voice_buddy {
+    let gpt = gpt::chosen(ui);
+    let local = !cloud && !gpt;
+    #[cfg(target_os = "macos")]
+    if ui.records_shortcuts() && voice_buddy::in_effect(ui) {
+        c.add(g, "enhanced-dictation", None, tr_both("Enhanced dictation"))
+            .keywords("GPT shortcut gesture double tap hold Codex connect");
+        if matches!(
+            ui.gpt.setup,
+            crate::dictation::backend::GptSetup::Ready { .. }
+        ) && ui.settings.enhanced_trigger == crate::app_settings::EnhancedTrigger::Shortcut
+        {
+            c.add(g, "enhanced-shortcut", None, tr_both("GPT dictation"))
+                .keywords("shortcut hotkey");
+        }
+    }
+    if voice_buddy::shows_speech(ui) {
         c.add(g, "speech", None, tr_both("Speech"))
             .keywords("dictation backend local model cloud");
     }
     if cloud {
-        c.add(g, "voice-buddy", None, tr_both("VoiceBuddy Cloud"));
+        use crate::dictation::backend::Setup;
+        let title = match ui.voice_buddy.setup {
+            Setup::Ready { .. } => "VoiceBuddy Cloud",
+            Setup::Missing => "Set up VoiceBuddy Cloud",
+            Setup::Broken { .. } => "VoiceBuddy Cloud can't run",
+        };
+        c.add(g, "voice-buddy", None, tr_both(title))
+            .keywords("VoiceBuddy Cloud speech");
+        if ui.settings.gpt.connected {
+            c.add(g, "gpt-fallback", None, tr_both("Fall back to GPT"))
+                .keywords("backup fallback");
+        }
+    } else if gpt {
+        c.add(g, "gpt", None, tr_both("GPT"))
+            .keywords("connect Codex ChatGPT");
     } else {
         c.add(g, "transcription-language", None, tr_both("Language"))
             .keywords("spoken dictation transcription locale auto detect");
@@ -282,12 +311,12 @@ fn general(ui: &Ui, c: &mut Catalog) {
                 .keywords("mandarin simplified traditional characters hanzi");
         }
     }
-    if !cloud && general::my_languages::shown(ui) {
+    if local && general::my_languages::shown(ui) {
         c.add(g, "auto-languages", None, tr_both("Your languages"))
             .about(tr("Auto only picks from these"))
             .keywords("auto detect spoken languages limit");
     }
-    if !cloud {
+    if local {
         c.add(g, "transcription", None, tr_both("Speech model"))
         .keywords("model whisper parakeet transcription engine download remote dictation console custom api opencode opencode remote remote opencode");
     }
@@ -437,6 +466,8 @@ fn general(ui: &Ui, c: &mut Catalog) {
         c.add(g, "dock-icon", application, tr_both("Show Dock icon"))
             .keywords("dock menu bar app icon hide");
     }
+    c.add(g, "prompts", application, tr_both("Prompts"))
+        .keywords("edit instructions GPT Buddy rules meeting summary");
     c.add(g, "sound-set", application, tr_both("Sounds"))
         .about(tr("Preview the tones Hex plays when you dictate."))
         .keywords("sound volume tones beeps audio feedback chime");

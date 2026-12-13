@@ -52,7 +52,7 @@ const PROFILE: &str = "Clean up with Apple Intelligence";
 /// self-corrections, keep everything else, and treat the transcript as
 /// content rather than as something to answer. A dictated question or request
 /// comes back as that question or request, never as a reply.
-const INSTRUCTIONS: &str = "You clean up a dictated transcript. Fix clearly misrecognized words using the \
+pub(crate) const INSTRUCTIONS: &str = "You clean up a dictated transcript. Fix clearly misrecognized words using the \
     sentence's context, including technical and product names when the intended word \
     is clear. Resolve an explicit spoken self-correction to the corrected phrase: \
     \"tuesday, no wait, wednesday\" becomes \"wednesday\". Otherwise keep the speaker's \
@@ -167,7 +167,12 @@ pub(crate) fn observation(
 fn clean(text: &str) -> (String, Option<ProcessingObservation>) {
     let started = Instant::now();
     let budget = time_budget(text);
-    let outcome = crate::apple_intelligence::generate_text(INSTRUCTIONS, text, 0.2, budget);
+    let outcome = crate::apple_intelligence::generate_text(
+        &crate::prompts::Prompt::Cleanup.text(),
+        text,
+        0.2,
+        budget,
+    );
     let latency_ms = started.elapsed().as_millis() as u64;
     match outcome {
         Ok(answer) => {

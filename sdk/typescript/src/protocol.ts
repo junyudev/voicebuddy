@@ -135,6 +135,8 @@ export const decodeCapabilities = (value: unknown): Capabilities => {
 
 const decodeDictationBackend = (value: unknown): DictationBackend | undefined =>
   value === "local"
+    || value === "voice_buddy"
+    || value === "gpt"
     || value === "console"
     || value === "custom"
     || value === "opencode"

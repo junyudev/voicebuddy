@@ -10,6 +10,7 @@ use color_eyre::eyre::{Result, eyre};
 use crate::audio::linger::MicrophoneLinger;
 use crate::audio::recording_environment::{CaptureMarker, RecordingEnvironmentController};
 use crate::audio::{CaptureInstant, RecoveringAudioInput, RecoveringAudioInputEvent};
+use crate::dictation::backend::DictationBackend;
 use crate::dictation::listener_wake::ListenerWake;
 use crate::dictation::{
     CHUNK_GAP_TOLERANCE, ClipSource, DictationCapture, DictationClip, Finish, MAX_PADDED_GAP,
@@ -131,7 +132,14 @@ struct State {
 #[derive(Clone, Copy)]
 enum CaptureKind {
     Hotkey,
-    Programmatic,
+    Programmatic(DictationBackend),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum HotkeyRoute {
+    Speech,
+    Narration,
+    Remote,
 }
 
 enum Command {
@@ -175,8 +183,7 @@ enum Command {
         reply: SyncSender<Option<bool>>,
     },
     SetReleaseWhileIdle(bool),
-    /// The next hotkey capture uses remote dictation, so it must not open a local stream.
-    SetHotkeyRemote(bool),
+    SetHotkeyRoute(HotkeyRoute),
     /// The person demonstrably cannot dictate (the display asleep, the
     /// session locked, or the Mac asleep): a warm microphone released for
     /// that reason closes at once instead of waiting out Labs › Keep mic
@@ -231,7 +238,7 @@ struct Owner {
     pending_input: PendingInputEvents,
     last_captured_through: Option<CaptureInstant>,
     engine: Option<Arc<TranscriptionEngine>>,
-    hotkey_remote: bool,
+    hotkey_route: HotkeyRoute,
     /// When the stream last opened or reopened, while it is open.
     stream_opened_at: Option<Instant>,
     /// The capture pressed while the microphone was released, before its
@@ -425,8 +432,8 @@ impl DictationAudio {
         let _ = self.commands.send(Command::ReconcilePolicy);
     }
 
-    pub fn set_hotkey_remote(&self, remote: bool) {
-        let _ = self.commands.send(Command::SetHotkeyRemote(remote));
+    pub fn set_hotkey_route(&self, route: HotkeyRoute) {
+        let _ = self.commands.send(Command::SetHotkeyRoute(route));
     }
 
     pub fn recognition_generation(&self) -> u64 {
@@ -458,11 +465,12 @@ impl DictationAudio {
     pub fn start_programmatic(
         &self,
         at: CaptureInstant,
+        backend: DictationBackend,
         partials: Option<SyncSender<Partial>>,
     ) -> Result<()> {
         if self.call(|reply| Command::Start {
             at,
-            kind: CaptureKind::Programmatic,
+            kind: CaptureKind::Programmatic(backend),
             partials,
             reply,
         })? {
@@ -746,7 +754,7 @@ impl Owner {
             pending_input,
             last_captured_through: None,
             engine,
-            hotkey_remote: false,
+            hotkey_route: HotkeyRoute::Speech,
             stream_opened_at,
             first_audio: FirstAudio::default(),
             discontinuity_at: None,
@@ -802,7 +810,7 @@ impl Owner {
 
     fn handle(&mut self, command: Command) -> bool {
         match command {
-            Command::SetHotkeyRemote(remote) => self.hotkey_remote = remote,
+            Command::SetHotkeyRoute(route) => self.hotkey_route = route,
             Command::Start {
                 at,
                 kind,
@@ -1334,9 +1342,12 @@ impl Owner {
         match self.slot {
             CaptureSlot::Recording {
                 kind: CaptureKind::Hotkey,
-            } => !crate::dictation::screen_vocabulary::awaiting_read() && !self.hotkey_remote,
+            } => {
+                !crate::dictation::screen_vocabulary::awaiting_read()
+                    && self.hotkey_route != HotkeyRoute::Remote
+            }
             CaptureSlot::Recording {
-                kind: CaptureKind::Programmatic,
+                kind: CaptureKind::Programmatic(DictationBackend::Local),
             } => self.client_partials.is_some(),
             _ => false,
         }
@@ -1363,11 +1374,20 @@ impl Owner {
         crate::audio::airpods_stereo::note_dictation_started();
         crate::audio::airpods_stereo::note_dictation_activity();
         let while_dictating = crate::app_settings::recording_audio_behavior();
-        match kind {
-            CaptureKind::Hotkey => self
-                .capture
-                .start_hotkey_at(at, crate::dictation::hotkey_pre_roll(while_dictating)),
-            CaptureKind::Programmatic => self.capture.start_programmatic_at(at),
+        let pin = match kind {
+            CaptureKind::Hotkey => {
+                self.capture
+                    .start_hotkey_at(at, crate::dictation::hotkey_pre_roll(while_dictating));
+                (self.hotkey_route == HotkeyRoute::Narration).then_some(DictationBackend::Local)
+            }
+            CaptureKind::Programmatic(backend) => {
+                self.capture.start_programmatic_at(at);
+                Some(backend)
+            }
+        };
+        // The clip carries its pin through a cold start or a microphone loss.
+        if let Some(recording) = &mut self.capture.recording {
+            recording.stream_backend = pin;
         }
         self.enter(CaptureSlot::Recording { kind });
     }
@@ -1386,7 +1406,7 @@ impl Owner {
         let keep_on_loss = matches!(
             self.slot,
             CaptureSlot::Recording {
-                kind: CaptureKind::Programmatic
+                kind: CaptureKind::Programmatic(_)
             }
         );
         let started_at = self
@@ -1655,8 +1675,13 @@ pub(crate) mod tests {
         // its text so far (#4664).
         for (kind, asks) in [
             (CaptureKind::Hotkey, false),
-            (CaptureKind::Programmatic, false),
-            (CaptureKind::Programmatic, true),
+            (CaptureKind::Programmatic(DictationBackend::Local), false),
+            (CaptureKind::Programmatic(DictationBackend::Local), true),
+            (
+                CaptureKind::Programmatic(DictationBackend::VoiceBuddy),
+                false,
+            ),
+            (CaptureKind::Programmatic(DictationBackend::Gpt), false),
         ] {
             for cancel in [false, true] {
                 let streams = matches!(kind, CaptureKind::Hotkey) || asks;
@@ -1680,8 +1705,18 @@ pub(crate) mod tests {
                     });
                 };
                 chunk(&mut owner);
-                // A short tap or chord never reaches the model.
-                assert!(commands.try_iter().next().is_none());
+                // A client asking for partials is intentional at start. Only
+                // shortcuts wait until a short tap or chord is ruled out.
+                let mut received = commands.try_iter().collect::<Vec<_>>();
+                assert_eq!(
+                    received
+                        .iter()
+                        .any(|c| matches!(c, EngineCommand::Begin { .. })),
+                    asks
+                );
+                if !asks {
+                    assert!(received.is_empty());
+                }
                 control(&mut owner, |reply| Command::BecomeIntentional {
                     at: at + crate::dictation::MINIMUM_HOLD_DURATION,
                     reply,
@@ -1705,9 +1740,12 @@ pub(crate) mod tests {
                     else {
                         panic!("expected transcription");
                     };
+                    if let CaptureKind::Programmatic(backend) = kind {
+                        assert_eq!(clip.capture_backend(), Some(backend));
+                    }
                     stream = clip.take_stream();
                 }
-                let received = commands.try_iter().collect::<Vec<_>>();
+                received.extend(commands.try_iter());
                 let count = |matches: fn(&EngineCommand) -> bool| {
                     received.iter().filter(|command| matches(command)).count()
                 };
@@ -2555,7 +2593,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             input
-                .start_programmatic(capture_time(), None)
+                .start_programmatic(capture_time(), DictationBackend::Local, None)
                 .unwrap_err()
                 .to_string(),
             "microphone-unavailable"
@@ -2842,7 +2880,7 @@ pub(crate) mod tests {
                     captured_through: at,
                 });
                 let kind = if programmatic {
-                    CaptureKind::Programmatic
+                    CaptureKind::Programmatic(DictationBackend::Local)
                 } else {
                     CaptureKind::Hotkey
                 };
@@ -2970,7 +3008,7 @@ pub(crate) mod tests {
         });
         assert!(control(&mut owner, |reply| Command::Start {
             at,
-            kind: CaptureKind::Programmatic,
+            kind: CaptureKind::Programmatic(DictationBackend::Local),
             partials: None,
             reply
         }));
@@ -2995,7 +3033,7 @@ pub(crate) mod tests {
         });
         assert!(control(&mut owner, |reply| Command::Start {
             at,
-            kind: CaptureKind::Programmatic,
+            kind: CaptureKind::Programmatic(DictationBackend::Local),
             partials: None,
             reply
         }));

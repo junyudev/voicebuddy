@@ -21,12 +21,12 @@ import android.window.OnBackInvokedDispatcher
 import ly.anoma.hex.keyboard.VoiceBarView
 import ly.anoma.hex.keyboard.speechNote
 import ly.anoma.hex.speech.DictationPlace
-import ly.anoma.hex.speech.LocalSpeech
 import ly.anoma.hex.speech.MicCapture
 import ly.anoma.hex.speech.OfflineScreen
 import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.speech.SpeechPreferences
 import ly.anoma.hex.speech.keepAwake
+import ly.anoma.hex.voicebuddy.HexSpeech
 
 /** Labs › Keyboard › Answer apps' speech requests: Hex answers Android's standard speech request
  * (`RecognizerIntent.ACTION_RECOGNIZE_SPEECH`), which SwiftKey's mic sends when Google's voice typing isn't used, with
@@ -89,7 +89,7 @@ class SpeechRequestActivity : Activity(), OfflineScreen {
         window.setDecorFitsSystemWindows(false)
         window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
         bar = VoiceBarView(this, ::primary, cancel = { close(sound = true) }).apply { isClickable = true }
-        capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.SpeechRequest,
+        capture = MicCapture(applicationContext, HexSpeech(applicationContext), DictationPlace.SpeechRequest,
             update = ::status, meter = { bar.setLevel(it) }, insert = { text, _, _, _ -> answer(text) })
         // A tap outside the bar returns nothing, as Back does.
         setContentView(FrameLayout(this).apply {

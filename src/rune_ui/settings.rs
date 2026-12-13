@@ -1101,6 +1101,8 @@ pub(super) fn hotkey_key(target: ShortcutTarget) -> &'static str {
         ShortcutTarget::Capture => "capture-hotkey",
         #[cfg(all(hex_capture, target_os = "macos"))]
         ShortcutTarget::CaptureReplay => "capture-replay-hotkey",
+        #[cfg(target_os = "macos")]
+        ShortcutTarget::EnhancedDictation => "enhanced-dictation-hotkey",
         ShortcutTarget::SecondDictation => "second-dictation-hotkey",
         ShortcutTarget::ModelSwitch => "model-switch-hotkey",
         #[cfg(target_os = "macos")]

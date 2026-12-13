@@ -6,6 +6,7 @@ use std::sync::mpsc::{self, SyncSender, TrySendError};
 
 use super::*;
 use crate::dictation::Finish;
+use crate::transcription::PendingTranscription;
 use crate::transcription::remote::RemoteCapture;
 use crate::transcription::remote_worker::{RemotePending, RemoteWorker};
 
@@ -348,57 +349,86 @@ enum Queued {
 }
 
 fn queue_clip(
-    mut clip: crate::dictation::DictationClip,
+    clip: crate::dictation::DictationClip,
     job: ClipJob,
     engine: &TranscriptionEngine,
     jobs: &SyncSender<OutputJob>,
     pending: &mut usize,
     remote_worker: &RemoteSlot,
 ) -> Result<Queued> {
-    let audio_ms = clip.duration_ms();
-    let mut stream = clip.take_stream();
-    let pause_chunks = clip.take_pause_chunks();
-    let samples = clip.into_transcription_samples();
-    let language = engine
-        .held_selection()
-        .unwrap_or_else(|| crate::app_settings::transcription_selection().1)
-        .language;
-    if let Some(stream) = &mut stream {
-        stream.set_punctuates_downstream(crate::dictation::cleanup::will_punctuate(
-            !job.flavour.raw(),
-            &language,
-        ));
-    }
-    let recording = crate::history::Recording::keep(&samples);
-    let remote_model = RemoteCapture::model_label_of(job.remote.as_ref());
-    // Local finishes on submission. A remote capture's request is built and
-    // submitted by the output worker from its pinned capture and samples.
-    let transcript: Box<dyn PendingTranscription> = match job.remote {
-        Some(remote) => {
-            drop(stream);
-            drop(pause_chunks);
-            Box::new(RemoteSubmission {
-                capture: remote,
-                samples,
-                remote: remote_worker.clone(),
-            })
-        }
-        None => Box::new(engine.finish_with_ocr(stream, pause_chunks, samples, job.ocr)?),
+    use crate::dictation::modes::output::OutputTarget;
+    let target = match OutputTarget::from_flavour(job.flavour, job.print.is_some()) {
+        OutputTarget::Paste if job.salvaged => OutputTarget::CopyOnlyPaste,
+        OutputTarget::RawPaste if job.salvaged => OutputTarget::RawCopyOnlyPaste,
+        target => target,
     };
+    let remote_model = RemoteCapture::model_label_of(job.remote.as_ref());
+    let submitted = crate::dictation::remote::submit(
+        clip,
+        target,
+        engine,
+        job.ocr,
+        job.remote.map(|capture| {
+            move |samples| {
+                crate::dictation::remote::Transcript::Pinned(Box::new(RemoteSubmission {
+                    capture,
+                    samples,
+                    remote: remote_worker.clone(),
+                }))
+            }
+        }),
+    )?;
     let job = OutputJob::Dictation(Box::new(Job {
         remote_model,
         context: job.context,
-        transcript,
-        audio_ms,
-        language,
-        recording,
+        transcript: submitted.transcript,
+        target,
+        audio_ms: submitted.audio_ms,
+        language: submitted.language,
+        recording: submitted.recording,
         print: job.print,
         flavour: job.flavour,
         by_shortcut: job.by_shortcut,
         stop_phrase: job.stop_phrase,
         return_to: job.return_to,
-        salvaged: job.salvaged,
     }));
+    send(job, jobs, pending)
+}
+
+/// A held recording's recovery the failed-dictation capsule asked for, queued
+/// once nothing records or waits: it pastes into the app in front now.
+pub(super) fn queue_retry(
+    engine: &TranscriptionEngine,
+    jobs: &SyncSender<OutputJob>,
+    pending: &mut usize,
+    idle: bool,
+) -> Result<bool> {
+    let Some(retry) = crate::dictation::remote::retry(engine, idle && *pending == 0) else {
+        return Ok(false);
+    };
+    let raw = !retry.target.processes();
+    let job = OutputJob::Dictation(Box::new(Job {
+        context: crate::windows::context::begin_capture(false),
+        transcript: retry.transcript,
+        remote_model: None,
+        target: retry.target,
+        audio_ms: retry.audio_ms,
+        language: retry.language,
+        recording: None,
+        print: None,
+        flavour: if raw {
+            crate::dictation::DictationFlavour::Raw
+        } else {
+            crate::dictation::DictationFlavour::Normal
+        },
+        by_shortcut: false,
+        stop_phrase: None,
+        return_to: None,
+    }));
+    Ok(matches!(send(job, jobs, pending)?, Queued::Job))
+}
+
+fn send(job: OutputJob, jobs: &SyncSender<OutputJob>, pending: &mut usize) -> Result<Queued> {
     match jobs.try_send(job) {
         Ok(()) => {
             *pending += 1;

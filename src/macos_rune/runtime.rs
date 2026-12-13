@@ -718,7 +718,8 @@ impl Runtime {
             update_status,
             update_notes,
             settings: self.settings.clone(),
-            dictation_backend: crate::dictation::voice_buddy::effective_backend(&self.settings),
+            dictation_backend: (!crate::app_settings::remote_transcription_enabled(&self.settings))
+                .then(|| crate::dictation::voice_buddy::effective_backend(&self.settings)),
             model_menu: self.model_menu_cache.get_with(
                 &self.settings,
                 preparation.model.is_some(),

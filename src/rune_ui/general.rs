@@ -28,6 +28,7 @@ use crate::desktop::onboarding::PermissionKind;
 use crate::transcription::models as transcription_models;
 
 pub(in crate::rune_ui) mod chinese;
+mod local_model;
 mod model_switch;
 pub(in crate::rune_ui) mod my_languages;
 mod page;
@@ -35,6 +36,8 @@ mod page_v2;
 mod select;
 mod shortcuts;
 
+#[cfg(target_os = "macos")]
+pub(super) mod enhanced;
 /// Labs › More dictation shortcuts (macOS): General's extra shortcut rows.
 #[cfg(target_os = "macos")]
 mod extra_shortcuts;
@@ -56,16 +59,6 @@ fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
 fn basics_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     use super::platform_settings::{SIDES, picked_side, side_binding};
     let remote_available = crate::app_settings::remote_dictation_available(&ui.settings);
-    let remote_enabled = crate::app_settings::remote_transcription_enabled(&ui.settings);
-    let local_note = |missing: bool| {
-        let used = super::picker::remote::local_usage_summary(ui);
-        if missing {
-            format!("{} · {}", tr("Not installed"), used)
-        } else {
-            used.to_owned()
-        }
-    };
-    let model = transcription_models::definition(ui.settings.transcription.model);
     let mut rows = Vec::<CardRow>::new();
     if ui.records_shortcuts() {
         rows.extend(shortcut_rows(
@@ -93,6 +86,8 @@ fn basics_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
                 layer,
             ));
         }
+        #[cfg(target_os = "macos")]
+        rows.extend(enhanced::rows(ui, p, layer));
         // Toggle has a cancel shortcut; the other modes have one only while
         // Labs › Cancel in any mode is on.
         if ui.settings.shortcut_mode == crate::dictation::ShortcutMode::Toggle
@@ -163,108 +158,19 @@ fn basics_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
         // but the other model is still Hex's to choose (#4606).
         rows.extend(model_switch::rows(ui, p, layer));
     }
-    if ui.platform.caps.voice_buddy {
+    if super::voice_buddy::shows_speech(ui) {
         rows.push(super::voice_buddy::backend_row(ui, p).into());
     }
     if super::voice_buddy::chosen(ui) {
         rows.push(super::voice_buddy::status_row(ui, p));
+        rows.extend(super::gpt::fallback_row(ui, p));
+    } else if super::gpt::chosen(ui) {
+        rows.push(super::gpt::status_row(ui, p));
     } else {
         rows.push(language_row(ui, p, layer).into());
         rows.extend(chinese::rows(ui, p, layer));
         rows.extend(my_languages::rows(ui, p, layer));
-        let picker_button = value_button(
-            p,
-            "transcription-control",
-            tr("Speech model"),
-            model.name.as_ref(),
-            &rune_theme_opencode::icons::CHEVRON_RIGHT,
-            super::picker::open,
-        );
-        // A model whose file is already here is checked, not downloaded: say
-        // that instead of showing a download bar at zero.
-        let checking = ui.view.as_ref().and_then(|view| {
-            (view.transcription.preparing == Some(ui.settings.transcription.model))
-                .then_some(view.transcription.preparation_stage)
-                .flatten()
-        });
-        let checking = match checking {
-            Some(transcription_models::ModelPreparationStage::Verifying) => {
-                Some(tr("Verifying model"))
-            }
-            Some(transcription_models::ModelPreparationStage::Loading) => Some(tr("Loading model")),
-            _ => None,
-        };
-        let (description, control) = match (missing_model(ui), checking) {
-            (Some(_), Some(label)) if !remote_enabled => {
-                (Some((label.to_string(), p.muted())), picker_button)
-            }
-            // Hex can't listen without the selected model: say so, with the
-            // download's progress, or Download and Add model file… when none
-            // runs, as after Continue without a model (#894).
-            (Some(progress), _) if !remote_enabled => {
-                let description = match (
-                    progress.downloading,
-                    super::model_import::download_failure(ui),
-                ) {
-                    (Some(_), _) => (
-                        tr("Hex can't listen until the speech model has downloaded").to_string(),
-                        p.muted(),
-                    ),
-                    (None, Some(error)) => {
-                        (tr_fill("No speech model installed: {}", &error), p.danger())
-                    }
-                    (None, None) => (
-                        tr("No speech model installed. Download one or add a model file.")
-                            .to_string(),
-                        p.danger(),
-                    ),
-                };
-                let controls = row().key("transcription-controls").gap(8.0).center_y();
-                let controls = match progress.downloading {
-                    Some(fraction) => controls.child(
-                        rune_kit::Progress::new(Some(fraction))
-                            .show_value()
-                            .build(p.k)
-                            .key("transcription-progress")
-                            .w(120.0),
-                    ),
-                    None => controls
-                        .child(row_button(
-                            p,
-                            "transcription-download",
-                            tr("Download"),
-                            ButtonKind::Secondary,
-                            |ui: &mut Ui, _| {
-                                let selection = ui.settings.transcription.clone();
-                                ui.send(Request::ChooseModel {
-                                    model: selection.model,
-                                    language: selection.language,
-                                });
-                            },
-                        ))
-                        .child(super::model_import::use_file_button(ui, p)),
-                };
-                (Some(description), controls.child(picker_button))
-            }
-            (Some(_), _) => (Some((local_note(true), p.muted())), picker_button),
-            (None, _) if remote_available => (
-                s::transcription_status(ui, p).or_else(|| Some((local_note(false), p.muted()))),
-                picker_button,
-            ),
-            (None, _) => (s::transcription_status(ui, p), picker_button),
-        };
-
-        rows.push(
-            icon_described_row(
-                p,
-                "transcription",
-                &WAVE,
-                tr("Speech model"),
-                description,
-                control,
-            )
-            .into(),
-        );
+        rows.push(local_model::row_for_model(ui, p, remote_available));
     }
     if remote_available {
         rows.push(super::picker::remote::general_row(ui, p).into());
@@ -1107,6 +1013,24 @@ pub(super) fn application(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow
                 &sounds,
                 &rune_theme_opencode::icons::CHEVRON_RIGHT,
                 super::sound_sets::open,
+            ),
+        )
+        .into(),
+    );
+    rows.push(
+        icon_row(
+            p,
+            "prompts",
+            &SPARKLES,
+            tr("Prompts"),
+            None,
+            value_button(
+                p,
+                "prompts-control",
+                tr("Prompts"),
+                tr("Edit"),
+                &rune_theme_opencode::icons::CHEVRON_RIGHT,
+                super::prompts::open,
             ),
         )
         .into(),

@@ -2,6 +2,8 @@
 
 /// Keys that were replaced, and what replaced them.
 pub const RETIRED: &[(&str, &str)] = &[
+    ("labs.enhanced_dictation", "enhanced_trigger both"),
+    ("labs.enhanced_trigger", "enhanced_trigger both"),
     (
         "meetings.summarize_with_apple_intelligence",
         "meetings.summaries mac",
@@ -42,6 +44,9 @@ pub const RETIRED: &[(&str, &str)] = &[
 pub const NEEDS: &[(&str, &str)] = &[
     ("dictation_backend", "voice_buddy"),
     ("voice_buddy.", "voice_buddy"),
+    ("enhanced_trigger", "voice_buddy"),
+    ("enhanced_dictation_hotkey", "voice_buddy"),
+    ("gpt.", "voice_buddy"),
     ("meetings.calendar.", "calendar"),
     ("meetings.speaker_names", "meeting_speaker_names"),
     ("labs.meet_app_speaker_names", "meeting_speaker_names"),

@@ -11,7 +11,7 @@ use crate::audio::recording_environment::RecordingEnvironmentController;
 use crate::control::{CaptureAction, CaptureKind, CaptureSnapshot, ControlReply, PrintReply};
 use crate::desktop::events::{DictationPhase, EventLog, VoiceEvent, VoiceState, now_ms};
 use crate::dictation::audio::{
-    DictationAudio, DictationAudioEvent, FinishTail, ListenerQueues, LostCapture,
+    DictationAudio, DictationAudioEvent, FinishTail, HotkeyRoute, ListenerQueues, LostCapture,
 };
 use crate::dictation::indicator::{DictationIndicatorEvent, DictationIndicatorSender};
 use crate::dictation::service::{
@@ -142,8 +142,8 @@ struct ProgrammaticDictation {
     source: String,
     levels: SyncSender<DictationLevel>,
     audio: Option<SyncSender<DictationAudioChunk>>,
-    /// The remote choice pinned before this capture's audio began; None is
-    /// the local backend. Programmatic captures are audio-only.
+    /// The optional Remote Dictation override. Otherwise the audio owner
+    /// pins the selected speech backend on the clip itself.
     remote: Option<crate::transcription::remote::RemoteCapture>,
     /// Whether this capture was pressed while the warm microphone was
     /// released, so its finish uses wall-clock time instead of the stream's.
@@ -301,7 +301,11 @@ pub fn listen(
         let remote = crate::transcription::remote::RemoteCapture::start_current_with_context(
             &context.hotword_context(None),
         );
-        input.set_hotkey_remote(remote.is_some());
+        input.set_hotkey_route(if remote.is_some() {
+            HotkeyRoute::Remote
+        } else {
+            HotkeyRoute::Speech
+        });
         let ocr = if remote.is_some() {
             crate::dictation::ocr_capture::OcrCapture::default()
         } else {
@@ -328,6 +332,7 @@ pub fn listen(
 
     #[cfg(hex_capture)]
     let mut capture_was_recording = false;
+    let mut enhancement = 0;
     let mut was_holding = crate::labs::liquid_glass_hud() && hotkeys.any_holding();
     if was_holding {
         indicator.send(DictationIndicatorEvent::Holding(true));
@@ -488,11 +493,16 @@ pub fn listen(
                         let remote = crate::transcription::remote::RemoteCapture::start_current_for(
                             crate::transcription::remote::CaptureOrigin::Programmatic,
                         );
+                        let speech = crate::dictation::voice_buddy::current_backend();
+                        let backend = remote.as_ref().map_or_else(
+                            || PinnedBackend::from(speech),
+                            crate::transcription::remote::RemoteCapture::pinned_backend,
+                        );
                         let boundary = capture_boundary(&input, release.press);
-                        // A remote-pinned capture is whole-clip: it never
-                        // streams locally, so its client's partials end at once.
-                        let partials = partials.filter(|_| remote.is_none());
-                        match input.start_programmatic(boundary, partials) {
+                        // Only local captures stream partials. A cloud client sends
+                        // one complete clip, even if settings change mid-recording.
+                        let partials = partials.filter(|_| backend == PinnedBackend::Local);
+                        match input.start_programmatic(boundary, speech, partials) {
                             Ok(()) => {
                                 hotkeys.disarm_pending_gestures();
                                 crate::translate::interrupt();
@@ -500,10 +510,6 @@ pub fn listen(
                                     dictation_id = id,
                                     source,
                                     "programmatic dictation started"
-                                );
-                                let backend = remote.as_ref().map_or(
-                                    PinnedBackend::Local,
-                                    crate::transcription::remote::RemoteCapture::pinned_backend,
                                 );
                                 programmatic = Some(ProgrammaticDictation {
                                     id,
@@ -1104,6 +1110,20 @@ pub fn listen(
         if !hotkey_capture_suspended && input_monitor.pending_events().oldest().is_none() {
             hotkeys.break_chords(CaptureInstant::now());
         }
+        // Avoid flashing GPT on a normal tap. The hardware timestamp,
+        // not this feedback tick, decides what gets submitted.
+        let progress = hotkeys.enhancement(CaptureInstant::now());
+        let progress = if progress < 40 { 0 } else { progress };
+        if enhancement != progress {
+            if progress == 100 && enhancement > 0 {
+                feedback::play_at(
+                    Tone::Onboarding(feedback::OnboardingTone::PermissionTick),
+                    55,
+                );
+            }
+            crate::rune_ui::live_text::enhancement(progress);
+            enhancement = progress;
+        }
         let now_holding = crate::labs::liquid_glass_hud() && hotkeys.any_holding();
         if now_holding != was_holding {
             was_holding = now_holding;
@@ -1299,6 +1319,7 @@ pub fn listen(
                     }
                     // A kept clip still answers a print-only recording;
                     // `suspend_all` answers any reply whose recording is over.
+                    let enhanced = hotkeys.enhancement(CaptureInstant::now()) == 100;
                     let interrupted = was_recording.then(|| hotkeys.take_capture()).flatten();
                     let (raw, print) =
                         interrupted.map_or((false, None), |active| (active.raw, active.print));
@@ -1308,7 +1329,10 @@ pub fn listen(
                         // instead of pasted; without a kept clip the previous
                         // failure stands.
                         let salvaged = match kept {
-                            Some(clip) if keep_hotkey => Some((clip, context.finish(&mut events)?)),
+                            Some(mut clip) if keep_hotkey => {
+                                clip.enhanced = enhanced;
+                                Some((clip, context.finish(&mut events)?))
+                            }
                             kept => {
                                 programmatic_microphone_lost(
                                     programmatic.take(),
@@ -1392,6 +1416,9 @@ pub fn listen(
         device: input.device_name(),
     })?;
     events.flush()?;
+    if enhancement > 0 {
+        crate::rune_ui::live_text::enhancement(0);
+    }
     indicator.send(DictationIndicatorEvent::Discarded);
     Ok(())
 }
@@ -1501,6 +1528,7 @@ mod tests {
             dictation: DictationHotkey::new(base, true, option),
             second: Some(DictationHotkey::new(base, true, control)),
             raw: None,
+            enhanced: None,
             translate: None,
             extra: std::array::from_fn(|_| None),
             caps_lock: DictationHotkey::new(base, false, RuntimeHotkey::default()),
@@ -1552,6 +1580,7 @@ mod tests {
             dictation: DictationHotkey::new(base, true, dictation),
             second: None,
             raw: None,
+            enhanced: None,
             translate: None,
             extra: std::array::from_fn(|_| None),
             caps_lock: DictationHotkey::new(base, false, RuntimeHotkey::default()),
@@ -1814,6 +1843,7 @@ mod tests {
             dictation: DictationHotkey::new(base, false, dictation),
             second: None,
             raw: None,
+            enhanced: None,
             translate: None,
             extra: std::array::from_fn(|_| None),
             caps_lock,
@@ -2106,6 +2136,7 @@ mod tests {
             dictation: DictationHotkey::new(base, true, option),
             second: None,
             raw: None,
+            enhanced: None,
             translate: None,
             extra: std::array::from_fn(|_| None),
             caps_lock: DictationHotkey::new(base, false, RuntimeHotkey::default()),

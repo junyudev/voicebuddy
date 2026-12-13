@@ -16,6 +16,7 @@ pub(super) enum Shortcut {
     /// Labs › Second dictation shortcut: dictates as the dictation shortcut
     /// does.
     Second,
+    Enhanced,
     /// Dictate without processing.
     Raw,
     /// Labs › Translate: a hold-only capture whose raw transcript goes to the
@@ -28,12 +29,20 @@ pub(super) enum Shortcut {
 }
 
 impl Shortcut {
+    fn route(self, action: HotkeyAction) -> HotkeyAction {
+        if self == Self::Enhanced && action == HotkeyAction::Finish {
+            return HotkeyAction::FinishEnhanced;
+        }
+        action
+    }
+
     /// Every machine in matching order: the fixed shortcuts first, then the
     /// extra dictation rows.
     fn all() -> impl Iterator<Item = Self> {
-        const FIXED: [Shortcut; 5] = [
+        const FIXED: [Shortcut; 6] = [
             Shortcut::Dictation,
             Shortcut::Second,
+            Shortcut::Enhanced,
             Shortcut::Raw,
             Shortcut::Translate,
             Shortcut::CapsLock,
@@ -65,6 +74,7 @@ pub(super) struct ActiveCapture {
 pub(super) struct Hotkeys {
     pub(super) dictation: DictationHotkey,
     pub(super) second: Option<DictationHotkey>,
+    pub(super) enhanced: Option<DictationHotkey>,
     pub(super) raw: Option<DictationHotkey>,
     /// Labs › Translate's hold-only machine, while Translate is on and bound.
     pub(super) translate: Option<DictationHotkey>,
@@ -92,6 +102,7 @@ impl Hotkeys {
         Self {
             dictation,
             second: None,
+            enhanced: None,
             raw: None,
             translate: None,
             extra: std::array::from_fn(|_| None),
@@ -107,6 +118,7 @@ impl Hotkeys {
     fn fixed_machines(&mut self) -> impl Iterator<Item = &mut DictationHotkey> {
         std::iter::once(&mut self.dictation)
             .chain(self.second.as_mut())
+            .chain(self.enhanced.as_mut())
             .chain(self.raw.as_mut())
             .chain(self.translate.as_mut())
             .chain(Some(&mut self.caps_lock))
@@ -115,6 +127,7 @@ impl Hotkeys {
     fn machines(&mut self) -> impl Iterator<Item = &mut DictationHotkey> {
         std::iter::once(&mut self.dictation)
             .chain(self.second.as_mut())
+            .chain(self.enhanced.as_mut())
             .chain(self.raw.as_mut())
             .chain(self.translate.as_mut())
             .chain(Some(&mut self.caps_lock))
@@ -128,6 +141,7 @@ impl Hotkeys {
         let caps_lock = self.caps_lock_enabled.then_some(&mut self.caps_lock);
         std::iter::once(&mut self.dictation)
             .chain(self.second.as_mut())
+            .chain(self.enhanced.as_mut())
             .chain(self.raw.as_mut())
             .chain(self.translate.as_mut())
             .chain(caps_lock)
@@ -152,6 +166,7 @@ impl Hotkeys {
         match shortcut {
             Shortcut::Dictation => Some(&self.dictation),
             Shortcut::Second => self.second.as_ref(),
+            Shortcut::Enhanced => self.enhanced.as_ref(),
             Shortcut::Raw => self.raw.as_ref(),
             Shortcut::Translate => self.translate.as_ref(),
             Shortcut::CapsLock => Some(&self.caps_lock),
@@ -163,6 +178,7 @@ impl Hotkeys {
         match shortcut {
             Shortcut::Dictation => Some(&mut self.dictation),
             Shortcut::Second => self.second.as_mut(),
+            Shortcut::Enhanced => self.enhanced.as_mut(),
             Shortcut::Raw => self.raw.as_mut(),
             Shortcut::Translate => self.translate.as_mut(),
             Shortcut::CapsLock => Some(&mut self.caps_lock),
@@ -194,6 +210,24 @@ impl Hotkeys {
         Shortcut::all()
             .filter_map(|shortcut| self.machine(shortcut))
             .any(DictationHotkey::is_recording)
+    }
+
+    /// How far the recording is toward finishing with GPT, 0 to 100, for the
+    /// HUD's sparkle. The GPT shortcut always is; the main and second
+    /// shortcuts get there by gesture, and only the one recording reports.
+    pub(super) fn enhancement(&self, now: CaptureInstant) -> u8 {
+        if self
+            .enhanced
+            .as_ref()
+            .is_some_and(DictationHotkey::is_recording)
+        {
+            return 100;
+        }
+        std::iter::once(&self.dictation)
+            .chain(self.second.as_ref())
+            .map(|machine| machine.enhancement(now))
+            .max()
+            .unwrap_or_default()
     }
 
     pub(super) fn any_holding(&self) -> bool {
@@ -244,6 +278,7 @@ impl Hotkeys {
                 .is_some_and(DictationHotkey::is_locked)
         })?;
         let action = self.machine_mut(shortcut)?.finish_hands_free()?;
+        let action = shortcut.route(action);
         Some((shortcut, action))
     }
 
@@ -348,10 +383,17 @@ impl Hotkeys {
         self.set_caps_lock_enabled(crate::labs::caps_lock_dictation());
         let raw_cancelled = rebind(&mut self.raw, hotkeys.raw_dictation, now);
         let translate_cancelled = rebind(&mut self.translate, hotkeys.translate, now);
+        let enhanced_cancelled = rebind(&mut self.enhanced, hotkeys.enhanced_dictation, now);
         let second_cancelled = rebind(&mut self.second, hotkeys.second_dictation, now);
+        // The second shortcut dictates as the main one does, GPT gestures
+        // included.
+        for machine in std::iter::once(&mut self.dictation).chain(self.second.as_mut()) {
+            machine.set_enhanced_trigger(hotkeys.enhanced_trigger);
+        }
         let extra_cancelled = self.rebind_extra(hotkeys.extra_dictation, now);
         if let Some(active) = &self.active
             && ((raw_cancelled && active.shortcut == Shortcut::Raw)
+                || (enhanced_cancelled && active.shortcut == Shortcut::Enhanced)
                 || (second_cancelled && active.shortcut == Shortcut::Second)
                 || (translate_cancelled && active.shortcut == Shortcut::Translate)
                 || (extra_cancelled && matches!(active.shortcut, Shortcut::Extra(_))))
@@ -405,7 +447,11 @@ impl Hotkeys {
         for machine in self.machines() {
             machine.set_escape_cancels_lock(escape_cancels_lock);
         }
-        raw_cancelled || second_cancelled || translate_cancelled || extra_cancelled
+        raw_cancelled
+            || enhanced_cancelled
+            || second_cancelled
+            || translate_cancelled
+            || extra_cancelled
     }
 
     /// Rebinds the extra rows by binding identity, so clearing or adding one
@@ -572,7 +618,9 @@ impl Hotkeys {
             return (false, None);
         };
         match action {
-            HotkeyAction::Finish | HotkeyAction::FinishNow => (active.raw, active.print),
+            HotkeyAction::Finish | HotkeyAction::FinishNow | HotkeyAction::FinishEnhanced => {
+                (active.raw, active.print)
+            }
             HotkeyAction::Discard(_) => {
                 if let Some(print) = active.print {
                     print.send(PrintedTranscript::NoSpeech);
@@ -638,7 +686,7 @@ impl Hotkeys {
                 Some(
                     HotkeyAction::PasteLast | HotkeyAction::ModelSwitch | HotkeyAction::Meeting,
                 ) if shortcut != Shortcut::Dictation => {}
-                Some(action) => actions.push((shortcut, action)),
+                Some(action) => actions.push((shortcut, shortcut.route(action))),
                 None => {}
             }
         }
@@ -700,6 +748,114 @@ mod tests {
             DictationHotkey::new(base, true, option),
             DictationHotkey::new(base, false, RuntimeHotkey::default()),
         )
+    }
+
+    #[test]
+    fn enhanced_shortcut_owns_its_capture_only_while_bound_and_enabled() {
+        use crate::app_settings::{AppSettings, EnhancedTrigger, HotkeyBinding, NativeMouseButton};
+        use crate::dictation::backend::DictationBackend;
+        let binding = HotkeyBinding {
+            modifiers: Default::default(),
+            key: NativeMouseButton { usage: 4 }.key(),
+        };
+        let mut settings = AppSettings {
+            enhanced_dictation_hotkey: Some(binding.clone()),
+            dictation_backend: DictationBackend::VoiceBuddy,
+            ..AppSettings::default()
+        };
+        settings.gpt.connected = true;
+        settings.shortcut_mode = crate::dictation::ShortcutMode::Toggle;
+        assert_eq!(
+            settings.runtime_hotkeys().enhanced_trigger,
+            Some(EnhancedTrigger::Both)
+        );
+        assert!(settings.runtime_hotkeys().enhanced_dictation.is_none());
+        settings.enhanced_trigger = EnhancedTrigger::Off;
+        assert!(settings.runtime_hotkeys().enhanced_trigger.is_none());
+        assert!(settings.runtime_hotkeys().enhanced_dictation.is_none());
+        settings.enhanced_trigger = EnhancedTrigger::Shortcut;
+        let runtime = settings.runtime_hotkeys();
+        assert_eq!(runtime.enhanced_dictation, Some(binding.runtime()));
+        let mut machines = hotkeys();
+        let at = |ms| CaptureInstant::ZERO + Duration::from_millis(ms);
+        machines.configure_with(runtime, at(0));
+        machines.enhanced.as_mut().unwrap().set_toggle(true);
+        let edge = |down| InputEvent::Key {
+            code: binding.runtime().key_code.unwrap(),
+            down,
+            flags: 0,
+        };
+        assert_eq!(
+            machines.process(edge(true), at(0)),
+            [(Shortcut::Enhanced, HotkeyAction::Start)]
+        );
+        assert!(machines.process(edge(false), at(60)).is_empty());
+        assert_eq!(machines.enhancement(at(80)), 100);
+        assert_eq!(
+            machines.process(edge(true), at(900)),
+            [(Shortcut::Enhanced, HotkeyAction::FinishEnhanced)]
+        );
+        assert_eq!(machines.enhancement(at(910)), 0);
+        settings.enhanced_trigger = EnhancedTrigger::Both;
+        assert!(settings.runtime_hotkeys().enhanced_dictation.is_none());
+        settings.enhanced_trigger = EnhancedTrigger::Shortcut;
+        settings.gpt.connected = false;
+        assert!(settings.runtime_hotkeys().enhanced_dictation.is_none());
+        settings.gpt.connected = true;
+        settings.dictation_backend = DictationBackend::Local;
+        assert!(settings.runtime_hotkeys().enhanced_dictation.is_none());
+        settings.dictation_backend = DictationBackend::VoiceBuddy;
+        settings.dictation_hotkey = binding;
+        assert!(settings.runtime_hotkeys().enhanced_dictation.is_none());
+    }
+
+    /// Labs › Second dictation shortcut dictates as the main one does: its
+    /// double tap and its held finish ask GPT too, and the HUD's sparkle
+    /// follows it.
+    #[test]
+    fn the_second_shortcut_takes_the_enhanced_gestures() {
+        use crate::app_settings::{EnhancedTrigger, HotkeyBinding, NativeMouseButton};
+        let second = HotkeyBinding {
+            modifiers: Default::default(),
+            key: NativeMouseButton { usage: 4 }.key(),
+        }
+        .runtime();
+        let edge = |down| InputEvent::Key {
+            code: second.key_code.unwrap(),
+            down,
+            flags: 0,
+        };
+        let at = |ms| CaptureInstant::ZERO + Duration::from_millis(ms);
+        let mut machines = hotkeys();
+        machines.configure_with(
+            crate::app_settings::RuntimeHotkeys {
+                second_dictation: Some(second),
+                enhanced_trigger: Some(EnhancedTrigger::Both),
+                ..Default::default()
+            },
+            at(0),
+        );
+        machines.second.as_mut().unwrap().set_toggle(true);
+        const START: [(Shortcut, HotkeyAction); 1] = [(Shortcut::Second, HotkeyAction::Start)];
+        const GPT: [(Shortcut, HotkeyAction); 1] =
+            [(Shortcut::Second, HotkeyAction::FinishEnhanced)];
+
+        // A double tap starts a capture GPT finishes.
+        assert_eq!(machines.process(edge(true), at(0)), START);
+        assert!(machines.process(edge(false), at(60)).is_empty());
+        assert!(machines.process(edge(true), at(150)).is_empty());
+        assert!(machines.process(edge(false), at(210)).is_empty());
+        assert_eq!(machines.enhancement(at(300)), 100);
+        assert_eq!(machines.process(edge(true), at(2_000)), GPT);
+        assert!(machines.process(edge(false), at(2_060)).is_empty());
+
+        // A tap starts one, and holding the finishing press hands it to GPT.
+        assert_eq!(machines.process(edge(true), at(5_000)), START);
+        assert!(machines.process(edge(false), at(5_060)).is_empty());
+        assert!(machines.process(edge(true), at(7_000)).is_empty());
+        assert_eq!(machines.enhancement(at(7_150)), 50);
+        assert_eq!(machines.process(edge(false), at(7_400)), GPT);
+        assert_eq!(machines.enhancement(at(7_410)), 0);
     }
 
     /// The tap keeps the recording's own cancel key: Toggle's while a toggled

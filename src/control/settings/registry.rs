@@ -6,6 +6,8 @@ use crate::app_settings::HotkeySlot;
 mod capture;
 mod compat;
 mod screenshots;
+mod speech;
+pub(super) use speech::SPEECH_KEYS;
 
 pub(super) use capture::CAPTURE_KEYS;
 #[cfg(test)]
@@ -174,31 +176,6 @@ pub(super) const KEYS: &[Key] = &[
         "shortcut_mode",
         Kind::Choice(&["hold", "toggle"]),
         "Hold the shortcut while speaking, or press once to start and again to finish",
-    ),
-    key(
-        "dictation_backend",
-        Kind::Choice(&["voice_buddy", "local"]),
-        "Who turns dictation into text: the VoiceBuddy Cloud speech service, or the local model",
-    ),
-    key(
-        "voice_buddy.polish",
-        Kind::Bool,
-        "VoiceBuddy Cloud polishes the final text",
-    ),
-    key(
-        "voice_buddy.traditional",
-        Kind::Bool,
-        "VoiceBuddy Cloud returns Traditional Chinese",
-    ),
-    key(
-        "voice_buddy.paragraph",
-        Kind::Bool,
-        "VoiceBuddy Cloud breaks long text into paragraphs",
-    ),
-    key(
-        "voice_buddy.reduce_redundancy",
-        Kind::Bool,
-        "VoiceBuddy Cloud removes repetition",
     ),
     key(
         "dictation_hotkey",

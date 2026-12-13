@@ -4,6 +4,10 @@
 use super::*;
 
 mod base_fixtures;
+#[cfg(hex_capture)]
+mod capture_fixtures;
+#[cfg(hex_capture)]
+use capture_fixtures::*;
 #[cfg(hex_live_knobs)]
 mod knobs_preview;
 mod lab_fixtures;
@@ -476,6 +480,8 @@ pub(super) const SCENES: &[Scene] = &[
         ui.host = platform::PlatformHost::Fixture(Vec::new());
         ui.platform.permissions.microphone =
             crate::desktop::onboarding::PermissionState::NeedsSettings;
+        // The person chose the recommended local model over VoiceBuddy Cloud.
+        ui.found.picked = Some(1);
         onboarding::fixture(ui, crate::desktop::onboarding::Step::Setup, true);
         onboarding_kit::live::fixture(ui, Page::Permissions);
     }),
@@ -577,6 +583,19 @@ pub(super) const SCENES: &[Scene] = &[
     ("mac-voice-buddy-broken", voice_buddy::broken_scene),
     ("mac-voice-buddy-options", voice_buddy::options_scene),
     ("mac-voice-buddy-local", voice_buddy::local_scene),
+    ("mac-voice-buddy-fallback", gpt::fallback_scene),
+    #[cfg(target_os = "macos")]
+    ("mac-enhanced", general::enhanced::scene),
+    #[cfg(target_os = "macos")]
+    ("mac-enhanced-menu", general::enhanced::menu_scene),
+    #[cfg(target_os = "macos")]
+    ("mac-enhanced-shortcut", general::enhanced::shortcut_scene),
+    ("mac-gpt", gpt::connect_scene),
+    ("mac-gpt-ready", gpt::ready_scene),
+    ("mac-gpt-options", gpt::options_scene),
+    ("mac-prompts", prompts::list_scene),
+    ("mac-prompt-editor", prompts::edit_scene),
+    ("mac-gpt-expired", gpt::expired_scene),
     // The microphone row following a recorded voice (`--video`), and with
     // the microphone released while idle, when no audio arrives.
     ("mac-settings-mic-level", |ui| {
@@ -1125,6 +1144,14 @@ pub(super) const SCENES: &[Scene] = &[
         ui.platform.developer = true;
         ui.pane = Pane::HudLab;
     }),
+    #[cfg(target_os = "macos")]
+    ("mac-buddy-rules", |ui| {
+        gpt::options_scene(ui);
+        ui.gpt.rules = Some(Ok(vec![
+            "When I finish with ‘in English’, write the rest in English.".into(),
+            "每次听到我拍手，在对应的位置插入 [鼓掌]。".into(),
+        ]));
+    }),
     ("mac-labs", labs_with_some_on),
     ("mac-labs-refined", refined_nav::labs),
     ("mac-labs-refined-enabled", refined_nav::labs_enabled),
@@ -1398,48 +1425,6 @@ pub(super) const SCENES: &[Scene] = &[
     }),
 ];
 
-/// Unified Capture settings with every fold resting closed, or all open.
-#[cfg(all(target_os = "macos", hex_capture))]
-fn capture_fixture(ui: &mut Ui, expanded: bool) {
-    *ui = mac_fixture();
-    ui.platform.scrawl = Some(platform::ScrawlView::preview());
-    ui.settings.labs.capture = true;
-    ui.settings.screenshots.intro_seen = true;
-    ui.settings.capture.enabled = true;
-    ui.pane = Pane::Capture;
-    if expanded {
-        ui.capture_folds.direct_shortcuts = true;
-        ui.capture_folds.picker_window = true;
-        ui.capture_folds.how_it_works = true;
-    }
-}
-
-/// The Annotate pane with captures `enabled`, a 3-day video retention, and
-/// `adjust` applied to what the host shows.
-#[cfg(hex_capture)]
-fn scrawl_fixture(ui: &mut Ui, enabled: bool, adjust: fn(&mut platform::ScrawlView)) {
-    *ui = mac_fixture();
-    ui.settings.capture.enabled = enabled;
-    ui.settings.capture.media_days = Some(3);
-    let mut view = platform::ScrawlView::preview();
-    adjust(&mut view);
-    ui.platform.scrawl = Some(view);
-    ui.pane = Pane::Annotate;
-}
-
-/// The mixed History over fixture dictations and captures, as the pane draws it.
-#[cfg(hex_capture)]
-fn unified_history(ui: &mut Ui) {
-    *ui = mac_fixture();
-    ui.settings.labs.capture = true;
-    ui.settings.capture.enabled = true;
-    ui.history = history::HistoryPane::fixture();
-    ui.history.unified.enabled = true;
-    ui.history.reload(ui.settings.labs.history_stats);
-    ui.captures = captures::CapturesPane::fixture();
-    ui.pane = Pane::History;
-}
-
 pub(super) fn staged_update(hold: Option<sidebar_update::MeetingHold>) -> Ui {
     let mut ui = mac_fixture();
     ui.restart_hold = hold;
@@ -1492,26 +1477,4 @@ fn listening(message: Option<&'static str>, held: HotkeyModifiers) -> Capture {
         message,
         held,
     }
-}
-
-/// Filter to one independent Lab; a replay can press Start and Stop without
-/// touching the real listener, microphone, display, or output folder.
-#[cfg(hex_capture)]
-fn recording_fixture(ui: &mut Ui, caps: platform::Capabilities) {
-    *ui = fixture(DesktopShortcuts::Registered);
-    ui.platform = platform::PlatformState::preview(caps);
-    ui.host = platform::PlatformHost::Fixture(Vec::new());
-    ui.settings.labs.capture = true;
-    ui.settings.capture.enabled = false;
-    ui.settings.screenshots.record_hotkey = None;
-    ui.settings.screenshots.folder = Some(
-        if caps.os == platform::Os::Windows {
-            r"C:\Videos\Hex"
-        } else {
-            "/home/demo/Videos/Hex"
-        }
-        .into(),
-    );
-    ui.labs_open = true;
-    ui.lab_store.search = rune::TextEdit::new("screen recording".to_owned());
 }

@@ -1384,6 +1384,8 @@ pub struct RuntimeHotkeys {
     pub typed_text: Option<RuntimeHotkey>,
     /// Labs › Second dictation shortcut, while it is on and bound.
     pub second_dictation: Option<RuntimeHotkey>,
+    pub enhanced_trigger: Option<EnhancedTrigger>,
+    pub enhanced_dictation: Option<RuntimeHotkey>,
     /// Labs › Model switch shortcut, while it is on and bound to a saved
     /// other model.
     pub model_switch: Option<RuntimeHotkey>,
@@ -1409,7 +1411,7 @@ pub struct RuntimeHotkeys {
 
 impl RuntimeHotkeys {
     /// The shortcuts [`Self::all`] lists by name, before the extra rows.
-    const NAMED: usize = 10;
+    const NAMED: usize = 11;
 
     /// Every shortcut Hex matches, for suppression and chord evidence.
     pub fn all(self) -> [Option<RuntimeHotkey>; Self::NAMED + MAX_EXTRA_DICTATION_SHORTCUTS] {
@@ -1421,6 +1423,7 @@ impl RuntimeHotkeys {
             self.raw_dictation,
             self.typed_text,
             self.second_dictation,
+            self.enhanced_dictation,
             self.model_switch,
             self.meeting,
             self.translate,
@@ -1451,6 +1454,8 @@ impl Default for RuntimeHotkeys {
             raw_dictation: None,
             typed_text: None,
             second_dictation: None,
+            enhanced_trigger: None,
+            enhanced_dictation: None,
             model_switch: None,
             meeting: None,
             translate: None,

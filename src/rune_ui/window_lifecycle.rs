@@ -203,6 +203,34 @@ pub(super) fn leave_hidden_pane(ui: &mut Ui) -> bool {
     true
 }
 
+pub(super) fn window_focused(ui: &mut Ui, focused: bool, tx: &mut Tx) {
+    explainer::window_focused(ui, focused, tx);
+    if focused {
+        ui.send(Request::Desktop(DesktopAction::WindowFocused));
+        // An agent installed since, or a link made in a terminal, shows;
+        // General and the onboarding finale also re-read Launch at login in
+        // case the user changed approval in OS startup settings.
+        if ui.pane == Pane::General {
+            agent_card::refresh(ui);
+        }
+        if ui.pane == Pane::General || ui.tour.is_some() {
+            ui.host.refresh_login_item(&mut ui.platform);
+        }
+    }
+    // Screen Recording is often switched on in System Settings, so the
+    // Annotate pane reads it again as soon as Hex comes back.
+    #[cfg(hex_capture)]
+    if focused && matches!(ui.pane, Pane::Annotate | Pane::Capture) && ui.platform.scrawl.is_some()
+    {
+        ui.ask(platform::PlatformRequest::Scrawl(
+            platform::ScrawlRequest::Refresh,
+        ));
+        if ui.settings.labs.annotate_agent_install {
+            ui.agents.refresh();
+        }
+    }
+}
+
 #[cfg(test)]
 mod window_scale_tests {
     use super::{WindowScale, scaled_window_size};

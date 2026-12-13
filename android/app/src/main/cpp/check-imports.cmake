@@ -2,6 +2,10 @@
 # object, or exports anything but JNI entry points.
 execute_process(COMMAND "${NM}" -D --undefined-only "${LIB}" OUTPUT_VARIABLE imports COMMAND_ERROR_IS_FATAL ANY)
 foreach(name fork execlp execve prctl dlopen system)
+    # libvoicebuddy.so is Rust, whose standard library names its threads through prctl.
+    if(name STREQUAL "prctl" AND LIB MATCHES "/libvoicebuddy\\.so$")
+        continue()
+    endif()
     if(imports MATCHES " U ${name}(@|\n)")
         message(FATAL_ERROR "${LIB} imports ${name}")
     endif()

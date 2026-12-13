@@ -21,7 +21,7 @@ mod tones;
 
 use hotkeys::check_shortcut;
 pub use hotkeys::{format_hotkey, parse_hotkey};
-use registry::{CAPTURE_KEYS, KEYS, Key, Kind, RETIRED, SCREENSHOT_KEYS};
+use registry::{CAPTURE_KEYS, KEYS, Key, Kind, RETIRED, SCREENSHOT_KEYS, SPEECH_KEYS};
 
 /// One setting as `hex settings get` reports it.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -82,7 +82,10 @@ fn remote_backend_locked(
 
 /// Every key, in registry order.
 fn keys() -> impl Iterator<Item = &'static Key> {
-    KEYS.iter().chain(CAPTURE_KEYS).chain(SCREENSHOT_KEYS)
+    KEYS.iter()
+        .chain(SPEECH_KEYS)
+        .chain(CAPTURE_KEYS)
+        .chain(SCREENSHOT_KEYS)
 }
 
 /// Settings `hex settings` never shows: Hex's own bookkeeping.

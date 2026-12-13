@@ -18,9 +18,11 @@ use crate::desktop::i18n::{menu_label as label, tr, tr_fill};
 use crate::transcription::models::TranscriptionModelId;
 
 mod capture_menu;
+mod clouds;
 mod console;
 mod dictate;
 mod icons;
+mod items;
 mod meeting_menu;
 mod model_menu;
 mod recent_captures;
@@ -28,12 +30,14 @@ mod vocabulary_menu;
 
 pub(super) use console::update_console;
 use icons::MenuIcon;
+use items::{action_item, add_item, plain_item};
 #[cfg(test)]
 use meeting_menu::button_timer;
 pub use meeting_menu::update_calendar_menu;
 use meeting_menu::{MeetingMenu, meeting_menu, menu_title, mute_title, refresh_upcoming};
 use model_menu::model_from_tag;
 pub use model_menu::update_transcription;
+
 use vocabulary_menu::refresh_vocabulary;
 
 const IDLE_ICON_PNG: &[u8] = include_bytes!("../../assets/icons/menubar-idle@2x.png");
@@ -55,6 +59,7 @@ pub enum StatusItemAction {
     /// The Speech Model menu's Remote dictation row.
     SelectConsoleModel,
     SelectVoiceBuddy,
+    SelectGpt,
     CancelModelPreparation,
     PasteLast,
     /// Labs › Copy dictation audio: the newest kept recording as a file on
@@ -144,6 +149,11 @@ objc2::define_class!(
         #[unsafe(method(selectVoiceBuddy:))]
         fn select_voice_buddy(&self, _sender: &AnyObject) {
             let _ = self.ivars().actions.try_send(StatusItemAction::SelectVoiceBuddy);
+        }
+
+        #[unsafe(method(selectGpt:))]
+        fn select_gpt(&self, _sender: &AnyObject) {
+            let _ = self.ivars().actions.try_send(StatusItemAction::SelectGpt);
         }
 
         #[unsafe(method(cancelModelPreparation:))]
@@ -742,7 +752,7 @@ struct StatusItemController {
     models_menu: Retained<NSMenu>,
     model_items: RefCell<Vec<(TranscriptionModelId, Retained<NSMenuItem>)>>,
     model_console: console::ConsoleMenuItem,
-    voice_buddy: Retained<NSMenuItem>,
+    clouds: clouds::Clouds,
     model_empty: Retained<NSMenuItem>,
     model_preparing: Retained<NSMenuItem>,
     model_cancel: Retained<NSMenuItem>,
@@ -781,8 +791,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
     models.setAutoenablesItems(false);
     let vocabulary = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Vocabulary"));
     vocabulary.setAutoenablesItems(false);
-    let cloud = sel!(selectVoiceBuddy:);
-    let voice_buddy = add_item(&models, &target, "VoiceBuddy Cloud", cloud, mtm);
+    let clouds = clouds::Clouds::add(&models, &target, mtm);
     models.addItem(&NSMenuItem::separatorItem(mtm));
     // General's Remote dictation card has no TranscriptionModelId: one row above them.
     let model_console = console::install(&models, &target, mtm);
@@ -950,7 +959,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
             models_menu: models,
             model_items: RefCell::new(Vec::new()),
             model_console,
-            voice_buddy,
+            clouds,
             model_empty,
             model_preparing,
             model_cancel,
@@ -970,47 +979,6 @@ fn status_bar_icon(png: &[u8], accessibility_description: &str) -> Result<Retain
     let description = crate::brand::text(accessibility_description);
     image.setAccessibilityDescription(Some(&NSString::from_str(&description)));
     Ok(image)
-}
-
-fn plain_item(title: &str, mtm: MainThreadMarker) -> Retained<NSMenuItem> {
-    unsafe {
-        NSMenuItem::initWithTitle_action_keyEquivalent(
-            NSMenuItem::alloc(mtm),
-            &NSString::from_str(title),
-            None,
-            &NSString::new(),
-        )
-    }
-}
-
-fn action_item(
-    target: &StatusItemTarget,
-    title: &str,
-    action: Sel,
-    mtm: MainThreadMarker,
-) -> Retained<NSMenuItem> {
-    let item = unsafe {
-        NSMenuItem::initWithTitle_action_keyEquivalent(
-            NSMenuItem::alloc(mtm),
-            &NSString::from_str(title),
-            Some(action),
-            &NSString::new(),
-        )
-    };
-    unsafe { item.setTarget(Some(target)) };
-    item
-}
-
-fn add_item(
-    menu: &NSMenu,
-    target: &StatusItemTarget,
-    title: &str,
-    action: Sel,
-    mtm: MainThreadMarker,
-) -> Retained<NSMenuItem> {
-    let item = action_item(target, title, action, mtm);
-    menu.addItem(&item);
-    item
 }
 
 pub fn installed() -> bool {

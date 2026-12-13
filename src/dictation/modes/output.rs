@@ -308,8 +308,6 @@ pub(crate) struct DeliveryInput {
     pub(crate) inference_ms: u64,
     pub(crate) total_started: Instant,
     pub(crate) recording: Option<Recording>,
-    /// The remote model ID that transcribed it; None for local dictations.
-    pub(crate) remote_model: Option<String>,
     /// Whether this capture was started by a shortcut and is therefore
     /// eligible for Labs › YOLO mode.
     pub(crate) allow_yolo: bool,
@@ -461,7 +459,7 @@ pub(crate) fn record_history(
         inference_ms: input.inference_ms,
         total_ms: input.total_started.elapsed().as_millis() as u64,
         recording: input.recording.take(),
-        model: input.remote_model.take().or_else(|| input.model.take()),
+        model: input.model.take(),
     };
     match history.record(draft) {
         Ok(id) => id,
@@ -556,7 +554,6 @@ mod tests {
             inference_ms: 50,
             total_started: Instant::now(),
             recording: None,
-            remote_model: None,
             allow_yolo: true,
         }
     }

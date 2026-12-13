@@ -20,6 +20,8 @@ mod capture;
 mod chinese;
 mod dictation_defaults;
 mod dictation_processing;
+mod enhanced;
+pub use enhanced::EnhancedTrigger;
 mod extra_shortcuts;
 mod hotkeys;
 mod labs;
@@ -328,6 +330,9 @@ pub struct AppSettings {
     pub dictation_backend: crate::dictation::backend::DictationBackend,
     #[serde(alias = "mouse_voice")]
     pub voice_buddy: crate::dictation::backend::VoiceBuddyPreferences,
+    /// GPT dictation through the person's Codex sign-in, and whether it
+    /// stands in when VoiceBuddy Cloud fails.
+    pub gpt: crate::dictation::backend::GptPreferences,
     pub dictation_hotkey: HotkeyBinding,
     /// Retired Voice Action shortcut, kept untouched in `settings.json`.
     #[serde(
@@ -362,6 +367,9 @@ pub struct AppSettings {
     /// exactly as `dictation_hotkey` does. Unbound by default and ignored
     /// while its Labs toggle is off.
     pub second_dictation_hotkey: Option<HotkeyBinding>,
+    /// How one Cloud recording asks for GPT on macOS.
+    pub enhanced_trigger: EnhancedTrigger,
+    pub enhanced_dictation_hotkey: Option<HotkeyBinding>,
     /// Labs › More dictation shortcuts (macOS): up to
     /// [`MAX_EXTRA_DICTATION_SHORTCUTS`] more, each with its own binding and
     /// activation mode. Saved rows stay while the Lab is off but never
@@ -535,6 +543,7 @@ impl Default for AppSettings {
             shortcut_mode: crate::dictation::ShortcutMode::Hold,
             dictation_backend: Default::default(),
             voice_buddy: Default::default(),
+            gpt: Default::default(),
             dictation_hotkey: HotkeyBinding::default(),
             retired_edit_hotkey: None,
             paste_last_hotkey: Some(HotkeyBinding::paste_last_default()),
@@ -545,6 +554,8 @@ impl Default for AppSettings {
             translate_target: DEFAULT_TRANSLATE_TARGET.to_owned(),
             translate_speak: true,
             second_dictation_hotkey: None,
+            enhanced_trigger: EnhancedTrigger::default(),
+            enhanced_dictation_hotkey: None,
             model_switch_other: None,
             model_switch_hotkey: None,
             extra_dictation_hotkeys: Vec::new(),
@@ -925,8 +936,8 @@ impl AppSettings {
         crate::translate::configure(self);
         remote_transcription::apply_runtime(self);
         screenshots::apply_screenshots(self);
-        #[cfg(target_os = "macos")]
         crate::dictation::voice_buddy::configure(self);
+        crate::dictation::gpt::configure(self);
         #[cfg(hex_capture)]
         {
             *CAPTURE_SETTINGS
@@ -990,7 +1001,7 @@ impl AppSettings {
             .get_or_init(Default::default)
             .write()
             .unwrap_or_else(|error| error.into_inner()) = AppliedHotkeys {
-            runtime: self.runtime_hotkeys(),
+            runtime: self.configured_hotkeys(),
             settings: Some(Arc::new(self.clone())),
         };
         #[cfg(target_os = "macos")]
@@ -1435,13 +1446,12 @@ impl AppliedHotkeys {
     }
 }
 
-/// Resolves the shortcuts' letter keys again after the main thread published
-/// a new keyboard layout, from the settings last applied, as a settings
-/// reload does. The listener rebinds each shortcut once it is idle.
+/// Refreshes bindings when the keyboard layout or Cloud setup changes
+/// without changing settings. The listener rebinds each idle shortcut.
 #[cfg(target_os = "macos")]
-pub fn refresh_layout_hotkeys() {
+pub fn refresh_hotkeys() {
     AppliedHotkeys::resolve_again(HOTKEYS.get_or_init(Default::default), |settings| {
-        settings.map_or_else(RuntimeHotkeys::default, AppSettings::runtime_hotkeys)
+        settings.map_or_else(RuntimeHotkeys::default, AppSettings::configured_hotkeys)
     });
 }
 

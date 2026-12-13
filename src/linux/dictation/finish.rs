@@ -174,48 +174,39 @@ pub(super) fn salvage_capture(
 }
 
 fn queue_clip(
-    mut clip: DictationClip,
+    clip: DictationClip,
     job: ClipJob,
     engine: &TranscriptionEngine,
     jobs: &SyncSender<OutputJob>,
     pending: &mut usize,
 ) -> Result<Queued> {
-    let audio_ms = clip.duration_ms();
-    let mut stream = clip.take_stream();
-    let pause_chunks = clip.take_pause_chunks();
-    let samples = clip.into_transcription_samples();
-    let language = engine
-        .held_selection()
-        .unwrap_or_else(|| crate::app_settings::transcription_selection().1)
-        .language;
-    if let Some(stream) = &mut stream {
-        stream.set_punctuates_downstream(crate::dictation::cleanup::will_punctuate(
-            !job.flavour.raw(),
-            &language,
-        ));
-    }
-    let recording = crate::history::Recording::keep(&samples);
+    use crate::dictation::modes::output::OutputTarget;
+    let target = match OutputTarget::from_flavour(job.flavour, job.print.is_some()) {
+        OutputTarget::Paste if job.salvaged => OutputTarget::CopyOnlyPaste,
+        OutputTarget::RawPaste if job.salvaged => OutputTarget::RawCopyOnlyPaste,
+        target => target,
+    };
     let remote_model =
         crate::transcription::remote::RemoteCapture::model_label_of(job.remote.as_ref());
-    // Local finishes on submission, as before. A remote request is built
-    // and queued by the output worker; this thread only pinned what the
-    // capture started with.
-    let transcript = match job.remote {
-        Some(capture) => JobTranscript::Remote {
-            capture: Box::new(capture),
-            samples,
-        },
-        None => {
-            JobTranscript::Local(engine.finish_with_ocr(stream, pause_chunks, samples, job.ocr)?)
-        }
-    };
+    let submitted = crate::dictation::remote::submit(
+        clip,
+        target,
+        engine,
+        job.ocr,
+        job.remote.map(|capture| {
+            move |samples| JobTranscript::Remote {
+                capture: Box::new(capture),
+                samples,
+            }
+        }),
+    )?;
     let job = OutputJob::Dictation(Box::new(Job {
         remote_model,
-        transcript,
+        transcript: submitted.transcript,
         context: job.context,
-        audio_ms,
-        language,
-        recording,
+        audio_ms: submitted.audio_ms,
+        language: submitted.language,
+        recording: submitted.recording,
         print: job.print,
         flavour: job.flavour,
         typing: job.typing.map(|CaptureTyping { session, .. }| session),

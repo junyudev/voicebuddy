@@ -5,6 +5,9 @@
 pub(crate) enum Modal {
     Picker,
     RemoteDictation,
+    VoiceBuddy,
+    Gpt,
+    Prompts,
     Explainer,
     SoundSets,
     Vocabulary,

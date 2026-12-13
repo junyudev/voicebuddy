@@ -39,9 +39,16 @@ pub(super) fn finish_output(
                 .as_ref()
                 .ok()
                 .and_then(|result| result.processing.clone());
+            #[cfg(target_os = "macos")]
+            let gpt_usage = control
+                .gpt_usage
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .take();
             let result = result.and_then(|completed| {
                 super::output_history::deliver_completed(
-                    control.remote_job,
+                    gpt_usage,
+                    control.cloud_name(),
                     target,
                     completed,
                     remote_model,

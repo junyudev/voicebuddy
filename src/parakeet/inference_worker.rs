@@ -7,10 +7,12 @@ use std::time::Instant;
 
 use crate::dictation::listener_wake::WakingSender;
 
+use super::TranscriptionTarget;
 use super::{
     CompletedTranscript, DictationInference, DictationJobStage, InferenceJob, JobTimings,
     OutputJob, ProcessorJob, WorkerEvent,
 };
+use std::sync::atomic::Ordering;
 
 pub(super) fn join(worker: Option<thread::JoinHandle<()>>, name: &str) {
     if let Some(worker) = worker
@@ -40,7 +42,16 @@ pub(super) fn run(
         let inference_started = Instant::now();
         let audio_ms = job.audio_ms;
         let mut ocr_prompt = None;
-        let result = job.transcript.wait(&job.control).map(|transcribed| {
+        let result = job.transcript.wait(&*job.control);
+        // GPT answered on this thread, whether chosen or standing in.
+        #[cfg(target_os = "macos")]
+        {
+            *job.control
+                .gpt_usage
+                .lock()
+                .unwrap_or_else(|error| error.into_inner()) = crate::dictation::gpt::usage::take();
+        }
+        let result = result.map(|transcribed| {
             tracing::info!(
                 source = transcribed.source.label(),
                 finish_ms = transcribed.finish_ms,
@@ -48,6 +59,23 @@ pub(super) fn run(
                 "transcribed dictation"
             );
             job.context.transcription_model = transcribed.model;
+            #[cfg(target_os = "macos")]
+            {
+                use crate::transcription::engine::Source;
+                if matches!(transcribed.source, Source::Gpt | Source::BuddyEdit) {
+                    job.control.gpt_answered.store(true, Ordering::Release);
+                }
+                if transcribed.source == Source::BuddyEdit {
+                    // Skip Voice Remote, mode commands, clipboard expansion and auto-send.
+                    job.target = if job.target.is_print() {
+                        TranscriptionTarget::RawPrint
+                    } else {
+                        TranscriptionTarget::RawPaste
+                    };
+                    job.send_gate = None;
+                    return transcribed.text;
+                }
+            }
             job.context.heard_language = transcribed.language;
             ocr_prompt = transcribed.ocr_prompt;
             let raw = transcribed.text;

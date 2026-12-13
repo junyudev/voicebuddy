@@ -113,7 +113,7 @@ pub(crate) struct Published {
     pub(crate) update_notes: Option<crate::desktop::host::UpdateNotes>,
     pub(crate) settings: AppSettings,
     preparation: crate::transcription::preparation::PreparationStatus,
-    dictation_backend: crate::dictation::backend::DictationBackend,
+    dictation_backend: Option<crate::dictation::backend::DictationBackend>,
     model_menu: Vec<crate::desktop::tray_menu::ModelMenuEntry>,
     /// A dictation records, from the listener's event log; read only by
     /// Labs › Dictate from menu bar's row, so it stays false with that off.
@@ -569,7 +569,12 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     if crate::labs::Feature::Translate.shipped() {
         crate::rune_ui::translate::install(&mut app);
     }
-    crate::rune_ui::dictation_failed::install(&mut app, crate::rune_hud::live_text_place);
+    crate::rune_ui::dictation_failed::install(
+        &mut app,
+        crate::rune_hud::live_text_place,
+        open_settings,
+    );
+    crate::rune_ui::buddy_rule::install(&mut app, crate::rune_hud::live_text_place);
     // The capture capsule, picker, and ink.
     #[cfg(hex_capture)]
     let capture_overlays =
@@ -1056,7 +1061,12 @@ impl Pump {
                     reply,
                 });
             }
-            StatusItemAction::SelectVoiceBuddy => self.select_voice_buddy(),
+            StatusItemAction::SelectVoiceBuddy => {
+                self.select_cloud(crate::dictation::backend::DictationBackend::VoiceBuddy);
+            }
+            StatusItemAction::SelectGpt => {
+                self.select_cloud(crate::dictation::backend::DictationBackend::Gpt);
+            }
             StatusItemAction::SelectModel(model) => {
                 let _ = self.runtime.send(Request::SelectInstalledModel(model));
             }

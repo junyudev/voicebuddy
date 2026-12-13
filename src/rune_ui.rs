@@ -42,6 +42,7 @@ macro_rules! pickable {
 
 mod activity;
 mod agent_card;
+pub(crate) mod buddy_rule;
 mod calls;
 #[cfg(hex_capture)]
 mod capture;
@@ -51,7 +52,6 @@ mod compositor;
 mod controls;
 #[cfg(target_os = "macos")]
 pub(crate) mod deep_link;
-#[cfg(target_os = "macos")]
 pub(crate) mod dictation_failed;
 mod drop_transcribe;
 mod explainer;
@@ -61,6 +61,8 @@ mod found_choice;
 mod fun;
 mod general;
 pub(crate) mod glass;
+mod gpt;
+mod gpt_usage;
 mod history;
 #[cfg_attr(target_os = "linux", path = "rune_ui/linux_host.rs")]
 #[cfg_attr(target_os = "windows", path = "rune_ui/windows_host.rs")]
@@ -78,6 +80,7 @@ mod lists;
 pub(crate) mod live_text;
 pub(crate) mod meeting_capsules;
 mod meetings;
+mod prompts;
 pub(crate) use self::meetings::meeting_import_failed;
 #[cfg(hex_capture)]
 mod captures;
@@ -191,6 +194,12 @@ pub(crate) fn run_app(
     }
     crate::linux::rune_hud::install(&mut app);
     live_text::install(&mut app, crate::rune_hud::live_text_place);
+    let window = app.handle();
+    dictation_failed::install(&mut app, crate::rune_hud::live_text_place, move || {
+        host::fit_before_open(&window);
+        open_settings(&window);
+    });
+    buddy_rule::install(&mut app, crate::rune_hud::live_text_place);
     // The capture capsule, picker, and ink.
     let _capture_overlays =
         crate::rune_ui::capture_capsule::feed::CaptureOverlays::install(&mut app);
@@ -373,6 +382,14 @@ pub(crate) fn destination(pane: Option<crate::control::Pane>) -> Destination {
         Some(Named::History) => Destination::History,
         Some(Named::Meetings) => Destination::Meetings(None),
     }
+}
+
+/// Opens the window on Settings, where a speech service is set up (Windows
+/// and Linux; macOS opens it through its menu bar host).
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn open_settings(window: &rune::AppHandle<Ui>) {
+    window.open();
+    window.update(|ui, tx| show(ui, Destination::Settings, tx));
 }
 
 /// Shows `destination` in the window (the caller opens it).
@@ -582,6 +599,8 @@ pub(crate) struct Ui {
     /// hex link.
     agent_card: agent_card::AgentCard,
     voice_buddy: voice_buddy::VoiceBuddyPane,
+    gpt: gpt::GptPane,
+    prompts: prompts::Editor,
     /// The model the service was last seen preparing, and since when.
     preparing: Option<(TranscriptionModelId, Instant)>,
     /// When a text field last changed without being saved.
@@ -744,6 +763,8 @@ impl Ui {
             vocabulary,
             agent_card: agent_card::AgentCard::default(),
             voice_buddy: Default::default(),
+            gpt: Default::default(),
+            prompts: Default::default(),
             preparing: None,
             draft_since: None,
             duck_volume_drag: None,
@@ -1166,6 +1187,9 @@ impl Ui {
         };
         match old {
             Modal::Picker => picker::on_close(self),
+            Modal::VoiceBuddy => voice_buddy::on_close(self),
+            Modal::Gpt => {}
+            Modal::Prompts => self.prompts = Default::default(),
             Modal::RemoteDictation => picker::remote::on_close(self),
             Modal::Explainer => {}
             Modal::SoundSets => sound_sets::on_close(self),
@@ -1407,6 +1431,9 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     changed |= drop_transcribe::poll(ui);
     changed |= found::poll(ui);
     changed |= voice_buddy::poll(ui);
+    changed |= gpt::poll(ui);
+    changed |= gpt_usage::poll(ui);
+    changed |= buddy_rule::poll(ui);
     let login_unknown = ui.platform.login_item.is_none();
     changed |= settings::poll_microphones(ui);
     // General names the input in use; list again when the OS reports an
@@ -1607,6 +1634,9 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     explainer::sync_reduced_motion(ui, cx);
     match ui.modal {
         Some(Modal::Picker) => layer.extend(picker::modal(ui, p)),
+        Some(Modal::VoiceBuddy) => layer.extend(voice_buddy::modal(ui, p).into_iter().flatten()),
+        Some(Modal::Gpt) => layer.extend(gpt::modal(ui, p).into_iter().flatten()),
+        Some(Modal::Prompts) => layer.extend(prompts::modal(ui, p)),
         Some(Modal::RemoteDictation) => layer.extend(picker::remote::modal(ui, p)),
         Some(Modal::Explainer) => layer.extend(explainer::modal(ui, cx, p)),
         Some(Modal::SoundSets) => layer.extend(sound_sets::modal(ui, p)),
@@ -1623,7 +1653,6 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     #[cfg(all(target_os = "macos", hex_capture))]
     layer.extend(paste_picker::preview(ui, p));
     layer.extend(translate::preview(ui, p));
-    layer.extend(voice_buddy::modal(ui, p).into_iter().flatten());
     if let Some(first_run) = onboarding_kit::live::overlay(ui, p, cx.is_reduced_motion()) {
         layer.push(first_run);
     }
@@ -1635,40 +1664,12 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let root = knobs::root(ui, p, cx.window_size().0, window, layer);
     #[cfg(not(hex_live_knobs))]
     let root = rune_kit::root(window, layer);
-    let root = root.on_window_focus(window_focused);
+    let root = root.on_window_focus(window_lifecycle::window_focused);
     // The lab off leaves the window with no drop target at all.
     if drop_transcribe::on(ui) {
         drop_transcribe::drop_target(root)
     } else {
         root
-    }
-}
-
-fn window_focused(ui: &mut Ui, focused: bool, tx: &mut Tx) {
-    explainer::window_focused(ui, focused, tx);
-    if focused {
-        ui.send(Request::Desktop(DesktopAction::WindowFocused));
-        // An agent installed since, or a link made in a terminal, shows;
-        // General and the onboarding finale also re-read Launch at login in
-        // case the user changed approval in OS startup settings.
-        if ui.pane == Pane::General {
-            agent_card::refresh(ui);
-        }
-        if ui.pane == Pane::General || ui.tour.is_some() {
-            ui.host.refresh_login_item(&mut ui.platform);
-        }
-    }
-    // Screen Recording is often switched on in System Settings, so the
-    // Annotate pane reads it again as soon as Hex comes back.
-    #[cfg(hex_capture)]
-    if focused && matches!(ui.pane, Pane::Annotate | Pane::Capture) && ui.platform.scrawl.is_some()
-    {
-        ui.ask(platform::PlatformRequest::Scrawl(
-            platform::ScrawlRequest::Refresh,
-        ));
-        if ui.settings.labs.annotate_agent_install {
-            ui.agents.refresh();
-        }
     }
 }
 

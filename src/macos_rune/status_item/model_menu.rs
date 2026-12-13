@@ -41,7 +41,7 @@ fn lists_differ(current: &[TranscriptionModelId], entries: &[ModelMenuEntry]) ->
 }
 
 pub fn update_transcription(
-    backend: crate::dictation::backend::DictationBackend,
+    backend: Option<crate::dictation::backend::DictationBackend>,
     entries: &[ModelMenuEntry],
     status: &PreparationStatus,
 ) {
@@ -53,11 +53,7 @@ pub fn update_transcription(
         let Some(controller) = controller.as_ref() else {
             return;
         };
-        let selected = backend == crate::dictation::backend::DictationBackend::VoiceBuddy;
-        controller
-            .voice_buddy
-            .setState(if selected { 1 } else { 0 });
-        controller.voice_buddy.setEnabled(!selected);
+        controller.clouds.show(backend);
         let mut items = controller.model_items.borrow_mut();
         let current: Vec<_> = items.iter().map(|(model, _)| *model).collect();
         if lists_differ(&current, entries) {

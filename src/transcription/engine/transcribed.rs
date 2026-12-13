@@ -12,8 +12,11 @@ pub struct Transcribed {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
-    #[cfg(target_os = "macos")]
     VoiceBuddy,
+    /// GPT, for a dictation that chose it or one VoiceBuddy Cloud couldn't finish.
+    Gpt,
+    /// A completed edit. No downstream handler should interpret it as a command.
+    BuddyEdit,
     Stream,
     /// Completed pause-separated chunks decoded offline during capture, joined
     /// with the final tail chunk at release.
@@ -27,8 +30,9 @@ pub enum Source {
 impl Source {
     pub fn label(&self) -> &str {
         match self {
-            #[cfg(target_os = "macos")]
             Self::VoiceBuddy => "voice-buddy",
+            Self::Gpt => "gpt",
+            Self::BuddyEdit => "buddy-edit",
             Self::Stream => "stream",
             Self::Chunked => "chunked",
             Self::Remote => "remote",

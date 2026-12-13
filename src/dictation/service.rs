@@ -69,23 +69,41 @@ pub struct ProgrammaticDictationResult {
     pub duration_ms: u64,
 }
 
-/// The backend a capture resolved when it started. Local is Hex's own speech
-/// model; Console, Custom, Opencode, and OpencodeRemote are the four remote
-/// backends. Deliberately independent of the platform's pinned capture type,
-/// so the API reply and SDK can name it without one.
+/// The backend resolved before a client's first sample. The API and SDK
+/// can name it without owning the platform's capture or credentials.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PinnedBackend {
     Local,
+    #[cfg(target_os = "macos")]
+    VoiceBuddy,
+    #[cfg(target_os = "macos")]
+    Gpt,
     Console,
     Custom,
     Opencode,
     OpencodeRemote,
 }
 
+#[cfg(target_os = "macos")]
+impl From<super::backend::DictationBackend> for PinnedBackend {
+    fn from(backend: super::backend::DictationBackend) -> Self {
+        use super::backend::DictationBackend;
+        match backend {
+            DictationBackend::Local => Self::Local,
+            DictationBackend::VoiceBuddy => Self::VoiceBuddy,
+            DictationBackend::Gpt => Self::Gpt,
+        }
+    }
+}
+
 impl PinnedBackend {
     pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Local => "local",
+            #[cfg(target_os = "macos")]
+            Self::VoiceBuddy => "voice_buddy",
+            #[cfg(target_os = "macos")]
+            Self::Gpt => "gpt",
             Self::Console => "console",
             Self::Custom => "custom",
             Self::Opencode => "opencode",

@@ -12,12 +12,12 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import kotlin.math.log10
 import ly.anoma.hex.speech.DictationPlace
-import ly.anoma.hex.speech.LocalSpeech
 import ly.anoma.hex.speech.MIC_MUTED_NOTE
 import ly.anoma.hex.speech.MicCapture
 import ly.anoma.hex.speech.SpeechEnd
 import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.speech.SpeechPreferences
+import ly.anoma.hex.voicebuddy.HexSpeech
 
 /** Labs › Dictation › Speech recognizer for apps: Hex answers apps that use Android's `SpeechRecognizer` with
  * [HexRecognitionService]. The lab is that service's enabled state, off in the manifest: while it is off Android never
@@ -75,7 +75,7 @@ class HexRecognitionService : RecognitionService() {
 
     override fun onCreate() {
         super.onCreate()
-        capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Recognizer,
+        capture = MicCapture(applicationContext, HexSpeech(applicationContext), DictationPlace.Recognizer,
             update = ::status, meter = { rms -> tell { it.rmsChanged(SpeechRecognizerLab.rmsDb(rms)) } },
             insert = { text, _, _, _ -> answer(text) }, speaking = { tell { it.beginningOfSpeech() } })
     }

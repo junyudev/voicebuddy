@@ -133,14 +133,14 @@ export interface TranscriptionResult {
 }
 
 /** The inference backend a dictation capture pinned when it started. */
-export type DictationBackend = "local" | "console" | "custom" | "opencode" | "opencode_remote"
+export type DictationBackend = "local" | "voice_buddy" | "gpt" | "console" | "custom" | "opencode" | "opencode_remote"
 
 export interface DictationStartOptions {
   readonly source: string
   /**
    * Also stream the text so far as `partials`, where the host supports it
    * (`capabilities().dictationPartials`). A capture the running app pinned to
-   * a remote backend (`console`, `custom`, `opencode`, or `opencode_remote`)
+   * a remote backend (including VoiceBuddy Cloud and GPT)
    * is whole-clip and publishes none.
    */
   readonly partials?: boolean
@@ -164,7 +164,8 @@ export interface DictationHandle {
   /** Source sample rate for the optional mono Float32 PCM audio tap. */
   readonly sampleRate: number
   /**
-   * The backend this capture pinned at start: `"local"` for HEX's own model,
+   * The backend this capture pinned at start: `"local"` for the on-device model,
+   * `"voice_buddy"` for VoiceBuddy Cloud, `"gpt"` for GPT,
    * `"console"` for OpenCode Console, `"custom"` for a Custom API,
    * `"opencode"` for a local OpenCode server, or `"opencode_remote"` for a
    * remote OpenCode server, as selected in the running app. Hosts older than

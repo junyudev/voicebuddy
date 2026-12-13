@@ -9,7 +9,6 @@ pub(crate) mod backend;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod browser_page;
 pub(crate) mod cancel_confirm;
-#[cfg(target_os = "macos")]
 mod capture_stream;
 pub(crate) mod caret_prompt;
 pub(crate) mod caret_text;
@@ -31,6 +30,7 @@ pub(crate) mod english_casing;
 #[cfg(target_os = "macos")]
 mod environment;
 pub(crate) mod filler_words;
+pub(crate) mod gpt;
 pub(crate) mod indicator;
 pub(crate) mod italian_cleanup;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -51,7 +51,9 @@ pub(crate) mod paste_target;
 pub(crate) mod processor;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod prompt_rewrite;
+pub(crate) mod recording;
 mod release_tail;
+pub(crate) mod remote;
 pub(crate) mod repeats;
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) mod screen_vocabulary;
@@ -69,7 +71,6 @@ pub(crate) mod tech_words;
 pub(crate) mod text_replacements;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod vocabulary;
-#[cfg(target_os = "macos")]
 pub(crate) mod voice_buddy;
 pub(crate) mod voice_prompt;
 pub(crate) mod yolo_mode;
@@ -319,10 +320,10 @@ pub struct DictationClip {
     /// Background pause-chunk encoder active during capture when no live
     /// stream ran, if any.
     pause_chunks: Option<Box<PauseChunks>>,
-    #[cfg(target_os = "macos")]
     voice_buddy: Option<Box<voice_buddy::Capture>>,
-    #[cfg(target_os = "macos")]
     stream_backend: Option<backend::DictationBackend>,
+    /// The person explicitly asked GPT to finish this Cloud clip.
+    pub(crate) enhanced: bool,
     /// Keeps background work deferring until the clip is submitted.
     #[cfg(target_os = "macos")]
     capture: Option<crate::audio::recording_environment::CaptureMarker>,
@@ -371,10 +372,9 @@ impl DictationClip {
             source: None,
             stream: None,
             pause_chunks: None,
-            #[cfg(target_os = "macos")]
             voice_buddy: None,
-            #[cfg(target_os = "macos")]
             stream_backend: None,
+            enhanced: false,
             #[cfg(target_os = "macos")]
             capture: None,
         }
@@ -641,9 +641,7 @@ struct Recording {
     /// decided once when the stream opens so toggling Labs › Live text
     /// mid-capture changes nothing.
     show_live_text: bool,
-    #[cfg(target_os = "macos")]
     voice_buddy: Option<Box<voice_buddy::Capture>>,
-    #[cfg(target_os = "macos")]
     stream_backend: Option<backend::DictationBackend>,
     voice: VoiceTrack,
     /// This recording's hold on the HUDs' live text, from its first text;
@@ -716,9 +714,7 @@ impl Recording {
             limit_reached: false,
             limit_notified: false,
             show_live_text: false,
-            #[cfg(target_os = "macos")]
             voice_buddy: None,
-            #[cfg(target_os = "macos")]
             stream_backend: None,
             voice: VoiceTrack::default(),
             live_text: None,
@@ -880,7 +876,6 @@ impl Recording {
         let available = self
             .feed_limit
             .map_or(recorded.len(), |limit| limit.min(recorded.len()));
-        #[cfg(target_os = "macos")]
         if let Some(session) = &mut self.voice_buddy {
             let fresh = &recorded[session.fed().min(available)..available];
             if fresh.len() >= STREAM_FEED_SAMPLES {
@@ -1274,7 +1269,6 @@ impl DictationCapture {
     /// showing the plate.
     pub fn report_live_text(&mut self) -> Option<Partial> {
         // VoiceBuddy Cloud's session shows its own live line (its phases included).
-        #[cfg(target_os = "macos")]
         if let Some(session) = self
             .recording
             .as_mut()
@@ -1444,9 +1438,7 @@ impl DictationCapture {
 
         let stream = recording.stream.take();
         let pause_chunks = recording.pause_chunks.take();
-        #[cfg(target_os = "macos")]
         let voice_buddy = recording.voice_buddy.take();
-        #[cfg(target_os = "macos")]
         let stream_backend = recording.stream_backend;
         let kept_tail = recording
             .recorded_through
@@ -1472,10 +1464,9 @@ impl DictationCapture {
             samples,
             stream: stream.map(Box::new),
             pause_chunks,
-            #[cfg(target_os = "macos")]
             voice_buddy,
-            #[cfg(target_os = "macos")]
             stream_backend,
+            enhanced: false,
             #[cfg(target_os = "macos")]
             capture,
         })

@@ -41,12 +41,12 @@ import androidx.compose.ui.unit.dp
 import ly.anoma.hex.keyboard.hexClip
 import ly.anoma.hex.keyboard.speechNote
 import ly.anoma.hex.speech.DictationPlace
-import ly.anoma.hex.speech.LocalSpeech
 import ly.anoma.hex.speech.MicCapture
 import ly.anoma.hex.speech.OfflineScreen
 import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.speech.SpeechPreferences
 import ly.anoma.hex.speech.keepAwake
+import ly.anoma.hex.voicebuddy.HexSpeech
 
 /** Labs › Dictate from Quick Settings: a Quick Settings tile that opens [QuickDictationActivity], a small sheet over the
  * app in front that dictates as the keyboard does and copies the text to paste, for apps where Hex can't be the
@@ -135,7 +135,7 @@ class QuickDictationActivity : ComponentActivity(), OfflineScreen {
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         window.setDimAmount(0.32f)
-        capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.QuickSettings,
+        capture = MicCapture(applicationContext, HexSpeech(applicationContext), DictationPlace.QuickSettings,
             update = { next, reason -> phase = next; note = speechNote(reason); window.keepAwake(next) },
             meter = {}, insert = { text, _, _, _ -> copy(text) })
         setContent {

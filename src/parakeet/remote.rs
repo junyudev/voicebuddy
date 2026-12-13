@@ -59,8 +59,7 @@ impl RemoteOwner {
 }
 
 impl DictationWorker {
-    /// A programmatic capture's final clip. remote is the remote backend
-    /// pinned by its start, or None for the local model.
+    /// The Remote Dictation pin takes priority over the clip's speech backend.
     pub fn transcribe_service(
         &self,
         clip: DictationClip,

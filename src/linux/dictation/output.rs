@@ -154,13 +154,32 @@ pub(super) fn process_job(
     let mut stop_phrase_only = false;
     let mut latency_ms = 0_u32;
     let result = (|| -> Result<String> {
-        let transcript: Box<dyn PendingTranscription> = match transcript {
-            JobTranscript::Local(transcript) => Box::new(transcript),
+        let result = match transcript {
+            JobTranscript::Prepared(transcript) => {
+                transcript.wait(&crate::dictation::remote::Uncancelled)
+            }
             JobTranscript::Remote { capture, samples } => {
-                submit_remote(*capture, samples, remote, stop)
+                submit_remote(*capture, samples, remote, stop).wait()
             }
         };
-        let transcribed = transcript.wait().map_err(|error| eyre!(error))?;
+        let answered = crate::dictation::remote::Answered::take(
+            result.as_ref().ok().map(|heard| &heard.source),
+        );
+        let transcribed = result.map_err(|error| eyre!(error))?;
+        if answered.by_service() && transcribed.text.trim().is_empty() {
+            if let Some(session) = typing.take() {
+                session.cancel();
+            }
+            answered.record(None);
+            return Ok(String::new());
+        }
+        let buddy_edit = transcribed.source == crate::transcription::engine::Source::BuddyEdit;
+        let target = match target {
+            OutputTarget::Paste if buddy_edit => OutputTarget::RawPaste,
+            OutputTarget::CopyOnlyPaste if buddy_edit => OutputTarget::RawCopyOnlyPaste,
+            OutputTarget::Print if buddy_edit => OutputTarget::RawPrint,
+            target => target,
+        };
         let inference_ms = started.elapsed().as_millis() as u64;
         latency_ms = inference_ms.min(u64::from(u32::MAX)) as u32;
         tracing::info!(
@@ -227,7 +246,8 @@ pub(super) fn process_job(
             typing,
             context,
             remote_model,
-            by_shortcut,
+            by_shortcut && !buddy_edit,
+            answered,
         )
     })()
     .map_err(|error| format!("{error:#}"));
@@ -365,6 +385,7 @@ impl DictationOutput {
         context: crate::dictation::context::ContextSnapshot,
         remote_model: Option<String>,
         by_shortcut: bool,
+        answered: crate::dictation::remote::Answered,
     ) -> Result<String> {
         let processed = if target.processes() {
             let modes = self
@@ -385,7 +406,7 @@ impl DictationOutput {
             crate::dictation::processor::Processed::unchanged(raw_text.trim())
         };
         let input = DeliveryInput {
-            model: crate::history::dictation_model(),
+            model: remote_model.or_else(|| answered.model()),
             target,
             raw_text,
             text: processed.text,
@@ -398,7 +419,6 @@ impl DictationOutput {
             inference_ms,
             total_started: started,
             recording: recording.take(),
-            remote_model,
             allow_yolo: by_shortcut,
         };
         let mut adapter = LinuxOutputAdapter {
@@ -410,7 +430,10 @@ impl DictationOutput {
         match deliver(input, self.history.as_ref(), &mut adapter).map_err(|error| eyre!(error))? {
             DeliveryOutcome::VoicePromptNothing => Ok(String::new()),
             DeliveryOutcome::EmptyOutput => Err(eyre!(EMPTY_PROCESSED_ERROR)),
-            DeliveryOutcome::Delivered { text, .. } => Ok(text),
+            DeliveryOutcome::Delivered { text, recorded, .. } => {
+                answered.record(recorded);
+                Ok(text)
+            }
         }
     }
 }

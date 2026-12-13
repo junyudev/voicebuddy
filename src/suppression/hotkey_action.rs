@@ -10,6 +10,7 @@ pub enum HotkeyAction {
     /// Toggle capture finishes it with the audio through that press, waiting
     /// for no release tail. A held key's release still sends [`Self::Finish`].
     FinishNow,
+    FinishEnhanced,
     Discard(DiscardCause),
     /// Hex ended the recording: its input was lost or suspended.
     Cancel,

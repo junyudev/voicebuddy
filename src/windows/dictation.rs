@@ -17,7 +17,6 @@ use crate::desktop::events::{
 };
 use crate::dictation::service::{DictationQueue, Effect, MICROPHONE_LOST, ServiceDictations};
 use crate::dictation::{DictationCapture, POST_RELEASE_TAIL, ReleaseWait};
-use crate::transcription::PendingTranscription;
 use crate::transcription::engine::TranscriptionEngine;
 use crate::transcription::local_transcriber::LocalTranscriber;
 use crate::transcription::models::TranscriptionSelection;
@@ -32,8 +31,8 @@ mod phase;
 mod shortcuts;
 
 use finish::{
-    RemoteSlot, Salvaged, end_service_capture, fail, salvage_capture, start_service_capture,
-    submit_capture,
+    RemoteSlot, Salvaged, end_service_capture, fail, queue_retry, salvage_capture,
+    start_service_capture, submit_capture,
 };
 use output::{emit_state, process_dictation_job, process_paste_last, submit_paste_last};
 use phase::{CapturePhase, Finishing};
@@ -70,9 +69,10 @@ struct Job {
     /// The remote model ID for History on a remote job; None for local.
     remote_model: Option<String>,
     context: crate::windows::context::PendingContext,
-    /// The clip's wait, taken where the job is processed: the local engine's
-    /// inference, or the remote capture whose one request that stage builds.
-    transcript: Box<dyn PendingTranscription>,
+    transcript: crate::dictation::remote::Transcript,
+    /// Where the text lands. A recording the microphone interrupted is
+    /// copied, not pasted: what disrupted the microphone may have taken focus.
+    target: crate::dictation::modes::output::OutputTarget,
     audio_ms: u64,
     /// The language the model was asked for at submission.
     language: String,
@@ -91,9 +91,6 @@ struct Job {
     /// The window in front when the capture started, where a paste returns
     /// when the desktop or a taskbar is in front instead.
     return_to: Option<crate::windows::paste::CaptureWindow>,
-    /// The microphone stopped mid-dictation and this is the audio it heard
-    /// first: copied instead of pasted, still kept in History.
-    salvaged: bool,
 }
 
 enum OutputJob {
@@ -958,6 +955,16 @@ pub fn run(
                 print.send(PrintedTranscript::NotRecording);
             }
         }
+        if queue_retry(&engine, &jobs, &mut pending, phase.is_idle())? {
+            next_job_id += 1;
+            job_ids.push_back(next_job_id);
+            if let Some(indicator) = &indicator {
+                indicator.send(crate::rune_hud::HudEvent::Submitted {
+                    job_id: next_job_id,
+                });
+            }
+            emit_state(&mut events, VoiceState::Transcribing, &device_label)?;
+        }
         while let Ok(result) = results.try_recv() {
             pending = pending.saturating_sub(1);
             let job_id = job_ids.pop_front();
@@ -1143,7 +1150,7 @@ pub fn run(
                     // Short taps and shortcut chords never reach the model;
                     // the stream starts with the backlog once the hold counts.
                     if active.feedback_started && active.remote.is_none() {
-                        capture.begin_stream(&engine);
+                        capture.begin_dictation_stream(Some(&engine));
                     }
                     if let Some(partial) = capture.report_live_text()
                         && crate::labs::stop_phrase()

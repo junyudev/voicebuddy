@@ -87,21 +87,15 @@ impl Dictations {
     /// forgotten once the small record is full.
     fn set_resolved(&self, id: u64, backend: PinnedBackend) {
         let mut remote_finishes = self.lock_remote_finishes();
-        match backend {
-            PinnedBackend::Console
-            | PinnedBackend::Custom
-            | PinnedBackend::Opencode
-            | PinnedBackend::OpencodeRemote => {
-                if !remote_finishes.contains(&id) {
-                    remote_finishes.push_back(id);
-                }
-                while remote_finishes.len() > REMOTE_FINISHES {
-                    remote_finishes.pop_front();
-                }
-            }
-            PinnedBackend::Local => {
-                remote_finishes.retain(|existing| *existing != id);
-            }
+        if backend == PinnedBackend::Local {
+            remote_finishes.retain(|existing| *existing != id);
+            return;
+        }
+        if !remote_finishes.contains(&id) {
+            remote_finishes.push_back(id);
+        }
+        while remote_finishes.len() > REMOTE_FINISHES {
+            remote_finishes.pop_front();
         }
     }
 

@@ -806,7 +806,7 @@ pub struct RemoteStatusReport {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct DictationReport {
     pub backend: crate::dictation::backend::DictationBackend,
-    /// missing, ready, broken, or unsupported (off macOS).
+    /// missing, ready, or broken; unsupported from an app too old to say.
     pub voice_buddy_setup: String,
 }
 
@@ -819,7 +819,6 @@ impl Default for DictationReport {
     }
 }
 
-#[cfg(target_os = "macos")]
 pub(crate) fn dictation_report(settings: &crate::app_settings::AppSettings) -> DictationReport {
     use crate::dictation::{backend::Setup, voice_buddy};
     DictationReport {
@@ -831,11 +830,6 @@ pub(crate) fn dictation_report(settings: &crate::app_settings::AppSettings) -> D
         }
         .into(),
     }
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn dictation_report(_settings: &crate::app_settings::AppSettings) -> DictationReport {
-    DictationReport::default()
 }
 
 /// `StatusReport::update` for an updater status.

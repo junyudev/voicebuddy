@@ -104,7 +104,7 @@ fn refresh_keyboard_layout(mtm: MainThreadMarker) {
     match crate::keyboard::refresh_layout(mtm) {
         Ok(true) => {
             tracing::info!("keyboard layout changed");
-            crate::app_settings::refresh_layout_hotkeys();
+            crate::app_settings::refresh_hotkeys();
         }
         Ok(false) => {}
         Err(error) => tracing::warn!(%error, "could not read the new keyboard layout"),

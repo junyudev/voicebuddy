@@ -51,6 +51,10 @@ describe("dictation start decoding", () => {
     expect(decodeDictationStart(start)).toEqual({ ...start, backend: "local" })
   })
 
+  it.each(["voice_buddy", "gpt"])("keeps the %s capture pin", (backend) => {
+    expect(decodeDictationStart({ ...start, backend }).backend).toBe(backend)
+  })
+
   it("rejects a backend it does not know", () => {
     expect(() => decodeDictationStart({ ...start, backend: "remote" }))
       .toThrowError(expect.objectContaining({ code: "invalid-response" }))

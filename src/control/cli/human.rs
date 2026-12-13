@@ -332,11 +332,23 @@ pub(super) fn human_status(report: &StatusReport) -> String {
         _ if report.features.meetings => report.meeting.state.clone(),
         _ => "off".into(),
     };
-    let backend = match report.dictation.backend {
-        crate::dictation::backend::DictationBackend::VoiceBuddy => "VoiceBuddy Cloud",
-        crate::dictation::backend::DictationBackend::Local => "Local",
+    // `hex speech` has each service's detail; a cloud service leaves the
+    // model to meetings, Annotate and `--speech local`.
+    let (backend, model_label) = match report.dictation.backend {
+        crate::dictation::backend::DictationBackend::VoiceBuddy => {
+            ("VoiceBuddy Cloud", "Local model ")
+        }
+        crate::dictation::backend::DictationBackend::Gpt => ("GPT", "Local model "),
+        crate::dictation::backend::DictationBackend::Local
+            if report.dictation.voice_buddy_setup == "broken" =>
+        {
+            (
+                "Local model (VoiceBuddy Cloud needs setting up again)",
+                "Model       ",
+            )
+        }
+        crate::dictation::backend::DictationBackend::Local => ("Local model", "Model       "),
     };
-    let voice_buddy_setup = &report.dictation.voice_buddy_setup;
     let model = &report.model;
     let mut model_line = format!(
         "{} ({}){}",
@@ -387,9 +399,9 @@ pub(super) fn human_status(report: &StatusReport) -> String {
         model_line.push_str(", unloaded");
     }
     let model_label = if remote_mode {
-        "Local model  "
+        "Local model "
     } else {
-        "Model        "
+        model_label
     };
     let remote_lines = match &report.remote {
         Some(remote) => {
@@ -448,8 +460,8 @@ pub(super) fn human_status(report: &StatusReport) -> String {
          Listener     {}\n\
          Capture      {capture}{pending}\n\
          Meeting      {meeting}\n\
-         Dictation    {backend} (VoiceBuddy Cloud setup: {voice_buddy_setup})\n\
-         {model_label}{model_line}\n\
+         Dictation    {backend}\n\
+         {model_label} {model_line}\n\
          {speech}\
          {remote_lines}\
          Features     meetings {}, release mic while idle {}, history {}\n\

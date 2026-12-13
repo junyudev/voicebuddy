@@ -106,6 +106,7 @@ pub(super) fn finish_dictation(
     capture: &DictationAudio,
     ended_at: CaptureInstant,
     tail: FinishTail,
+    enhanced: bool,
     worker: &DictationWorker,
     target: TranscriptionTarget,
     context: &ContextSnapshot,
@@ -120,7 +121,8 @@ pub(super) fn finish_dictation(
         tail,
         target.may_retain_audio(),
         worker.remote_pinned(),
-        |clip, salvaged| {
+        |mut clip, salvaged| {
+            clip.enhanced = enhanced;
             let target = match target {
                 TranscriptionTarget::Paste if salvaged => TranscriptionTarget::CopyOnlyPaste,
                 TranscriptionTarget::RawPaste if salvaged => TranscriptionTarget::RawCopyOnlyPaste,
