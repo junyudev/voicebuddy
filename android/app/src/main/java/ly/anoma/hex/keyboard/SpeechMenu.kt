@@ -13,6 +13,7 @@ import ly.anoma.hex.speech.DictationLanguage
 import ly.anoma.hex.speech.SpokenCleanup
 import ly.anoma.hex.speech.Style
 import ly.anoma.hex.useInter
+import ly.anoma.hex.voicebuddy.SpeechBackend
 import kotlin.math.roundToInt
 
 /** Stays inside the IME window; opening a choice never changes the active editor. */
@@ -66,8 +67,10 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
                 if (ime.feedback.clipboardHistory && !ime.engine.secure)
                     row(s(R.string.keyboard_menu_clipboard), s(R.string.keyboard_menu_arrow)) { clipboardPage(direct = false) }
                 row(s(R.string.keyboard_menu_style), more(s(prefs.style.label))) { show(Page.Style) }
-                row(s(R.string.keyboard_menu_language), more(prefs.language?.label ?: automatic())) { show(Page.Language) }
-                if (prefs.translation && prefs.translatable)
+                // VoiceBuddy Cloud and GPT hear any language and write it cleaned up: these are the phone's model's.
+                val onPhone = prefs.remote.backend == SpeechBackend.Local
+                if (onPhone) row(s(R.string.keyboard_menu_language), more(prefs.language?.label ?: automatic())) { show(Page.Language) }
+                if (onPhone && prefs.translation && prefs.translatable)
                     row(s(R.string.keyboard_menu_next_dictation),
                         more(s(if (ime.nextEnglish != false) R.string.keyboard_paste_english else R.string.keyboard_paste_spoken))) {
                         show(Page.NextDictation)
@@ -75,10 +78,10 @@ internal class SpeechMenu(context: Context, private val ime: HexKeyboard,
                 row(s(R.string.keyboard_menu_feedback), s(R.string.keyboard_menu_arrow)) { show(Page.Feedback) }
                 // Cleanup repairs English, Spanish, German and Norwegian: another language says so rather
                 // than an On that would never run (SpokenCleanup.supports).
-                if ((prefs.language?.let { listOf(it) } ?: prefs.automaticCandidates).all { SpokenCleanup.supports(it.code) })
+                if (onPhone && (prefs.language?.let { listOf(it) } ?: prefs.automaticCandidates).all { SpokenCleanup.supports(it.code) })
                     row(s(R.string.keyboard_menu_clean), onOff(prefs.clean)) { prefs.clean = !prefs.clean; home() }
-                else row(s(R.string.keyboard_menu_clean), s(R.string.keyboard_menu_clean_unavailable)) {}
-                row(s(R.string.keyboard_menu_translate), onOff(prefs.translation)) {
+                else if (onPhone) row(s(R.string.keyboard_menu_clean), s(R.string.keyboard_menu_clean_unavailable)) {}
+                if (onPhone) row(s(R.string.keyboard_menu_translate), onOff(prefs.translation)) {
                     prefs.translation = !prefs.translation; ime.nextEnglish = null; home()
                 }
                 // Labs › Keyboard › Volume in the Hex menu: Android's own volume panel, as a volume key shows it. The

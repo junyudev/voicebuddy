@@ -14,7 +14,13 @@ import java.util.concurrent.TimeUnit
 
 /** A dictation's text (null when it failed), the note that goes with it, if any, and the language Labs › Automatic listens
  * for the language chose for it among several ([spoken]; null when it chose none). */
-internal class Heard(val text: String?, val note: String? = null, val spoken: DictationLanguage? = null)
+internal class Heard(val text: String?, val note: String? = null, val spoken: DictationLanguage? = null,
+                     /** How a speech service answered; null for a model on this phone. */
+                     val remote: Remote? = null) {
+    /** [Written]: a dictation it already punctuated. [Edited]: Buddy's edit, which goes in exactly as it is. [Review]: a
+     * Buddy rule to confirm, with no text. */
+    enum class Remote { Written, Edited, Review }
+}
 
 internal interface Recognizer {
     /** Loads the model [options] dictate with ahead of a dictation, while it records (on the transcription thread).
@@ -22,6 +28,12 @@ internal interface Recognizer {
     fun prepare(options: SpeechOptions): Boolean = false
     /** [job] names this decode, so [abort] can stop it. */
     fun decode(pcm: ShortArray, count: Int, options: SpeechOptions, job: Long = 0): Heard
+    /** The recording [job] starts: a speech service that hears it live opens now, on the recorder's thread, and [hear]s
+     * each block. [words]: what it heard so far, when that changed. [discard]: the recording ended with nothing to decode. */
+    fun listen(options: SpeechOptions, job: Long) {}
+    fun hear(job: Long, pcm: ShortArray, from: Int, count: Int) {}
+    fun words(job: Long): String? = null
+    fun discard(job: Long) {}
     /** Stops [job]'s decode, from any thread, if it is running: the person discarded it. */
     fun abort(job: Long) {}
     /** [job]'s decode times for Labs › Diagnostics, once it has run; null for another or none. */

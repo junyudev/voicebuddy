@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.res.Resources
 import android.os.Build
 import java.util.Locale
+import ly.anoma.hex.voicebuddy.RemoteDictation
+import ly.anoma.hex.voicebuddy.RemoteSettings
 
 internal enum class Style { Polished, Casual, Notes, Verbatim }
 /** A keyboard layout's language: its keys, accents and typing model. Dictation languages are
@@ -137,7 +139,9 @@ internal data class SpeechOptions(val style: Style, val spoken: DictationLanguag
                                    val replacements: List<WordReplacement> = emptyList(),
                                    /** Labs › Automatic listens for the language's candidates, [spoken] first: empty unless
                                     * Automatic is chosen with the lab on. One candidate decodes as the lab off does. */
-                                   val candidates: List<DictationLanguage> = emptyList()) {
+                                   val candidates: List<DictationLanguage> = emptyList(),
+                                   /** VoiceBuddy Cloud or GPT, as set when the dictation started; null: this phone's model. */
+                                   val remote: RemoteDictation? = null) {
     /** The languages the standard model may write in, [spoken] first. */
     val languages get() = candidates.ifEmpty { listOf(spoken) }
     /** These options once the decode chose [heard] among [candidates]: the text is formatted and inserted in it, and it
@@ -160,6 +164,7 @@ internal fun forcedSpellings(terms: List<String>, learned: List<DictationFix>, l
 internal class SpeechPreferences(private val context: Context) {
     private val prefs = context.getSharedPreferences("speech", Context.MODE_PRIVATE)
     private val fixes by lazy { DictationFixStore(context) }
+    val remote by lazy { RemoteSettings(context) }
     var style: Style
         get() = Style.entries.firstOrNull { it.name == prefs.getString("style", null) } ?: Style.Polished
         set(value) { prefs.edit().putString("style", value.name).apply() }
@@ -276,15 +281,17 @@ internal class SpeechPreferences(private val context: Context) {
         get() = SoundSet.matching(prefs.getString("soundSet", null))
         set(value) { prefs.edit().putString("soundSet", value.name).apply() }
     fun options(nextEnglish: Boolean?): SpeechOptions {
-        val translated = translation && translatable && (nextEnglish ?: true)
+        val terms = if (customVocabulary) vocabularyTerms else emptyList()
+        val service = remote.dictation(style, terms)
+        // Translating into English is Whisper's: a service writes the language it hears.
+        val translated = service == null && translation && translatable && (nextEnglish ?: true)
         // A translated dictation is English the model wrote: nothing learned applies to it, and it hints nothing.
         val learned = if (learnFixes && !translated) fixes.active() else emptyList()
-        val terms = if (customVocabulary) vocabularyTerms else emptyList()
         // Formatting forces the spellings in vocabulary. Learned words join it only when they carry a capital,
         // as iOS's spellings do; their other words are recognition hints alone.
         val vocabulary = forcedSpellings(terms, learned, learnFixes, translated)
         return SpeechOptions(style, spoken, clean, translated, lowercase, endWithPeriod, formatLists, spokenPunctuation,
             vocabulary, fastEnglish, learned, learnFixes, recognitionHints(terms, learned, learnFixes, translated),
-            if (customVocabulary) wordReplacements else emptyList(), candidates)
+            if (customVocabulary) wordReplacements else emptyList(), candidates, service)
     }
 }

@@ -44,7 +44,7 @@ import ly.anoma.hex.R
 import ly.anoma.hex.diagnostics.Diagnostics
 import ly.anoma.hex.speech.LOW_MEMORY_NOTE
 import ly.anoma.hex.speech.MIC_MUTED_NOTE
-import ly.anoma.hex.speech.LocalSpeech
+import ly.anoma.hex.speech.REMOTE_STOP_NOTE
 import ly.anoma.hex.speech.DictationFixStore
 import ly.anoma.hex.speech.DictationPlace
 import ly.anoma.hex.speech.MicCapture
@@ -66,6 +66,7 @@ import ly.anoma.hex.typing.SpatialDecoder
 import ly.anoma.hex.typing.TypingModel
 import ly.anoma.hex.typing.TypingPreferences
 import ly.anoma.hex.updates.Updates
+import ly.anoma.hex.voicebuddy.HexSpeech
 
 /** The input method: the editor's lifecycle, the views and dictation. Typing lives in [KeyboardEngine]. */
 /** Dictation's notes arrive from MicCapture as English sentences: the ones a person sees, in the phone's
@@ -78,6 +79,7 @@ internal fun Context.speechNote(note: String?) = when (note) {
     MIC_MUTED_NOTE -> getString(R.string.keyboard_note_mic_muted)
     "Speech model unavailable" -> getString(R.string.keyboard_note_model)
     "Stopped at 1 minute" -> getString(R.string.keyboard_note_minute)
+    REMOTE_STOP_NOTE -> getString(R.string.vb_note_minutes)
     LOW_MEMORY_NOTE -> getString(R.string.keyboard_note_low_memory)
     else -> note
 }
@@ -267,8 +269,8 @@ class HexKeyboard : InputMethodService() {
         super.onCreate()
         getSharedPreferences("typing", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(typingChanged)
         contentResolver.registerContentObserver(UserDictionary.Words.CONTENT_URI, true, dictionaryChanged)
-        capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Keyboard, update = ::showStatus, meter = ::showLevel,
-            insert = ::commitSpeech)
+        capture = MicCapture(applicationContext, HexSpeech(applicationContext), DictationPlace.Keyboard, update = ::showStatus, meter = ::showLevel,
+            insert = ::commitSpeech, words = { view?.heard(it) })
         // The lab off is the keyboard it always was: never touch the system's subtype list for it.
         if (feedback.voiceOnly) VoiceOnly.setEnabled(this, true)
         collapsed = opensCollapsed()
@@ -455,6 +457,7 @@ class HexKeyboard : InputMethodService() {
         viewing = true
         watchClipboard()
         offerKept()
+        offerReview()
     }
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
                                    candidatesStart: Int, candidatesEnd: Int) {
@@ -685,6 +688,14 @@ class HexKeyboard : InputMethodService() {
             return
         }
         view?.status(phase, spoken ?: idleHint(), note != null)
+        if (phase == SpeechPhase.Idle) offerReview()
+    }
+    /** A Buddy rule waiting for its answer takes the keys' place until it is saved or dismissed. */
+    private fun offerReview() {
+        val settings = preferences.remote
+        view?.review(settings.review.takeIf { !engine.secure },
+            save = { change -> runCatching { settings.confirm(change) }.onFailure { settings.dismiss() } },
+            dismiss = settings::dismiss)
     }
     /** The bar's line for [phase] when there is no note. */
     private fun barText(phase: SpeechPhase) = getString(when (phase) {
