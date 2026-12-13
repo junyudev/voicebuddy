@@ -12,6 +12,8 @@ import androidx.core.view.doOnPreDraw
 import ly.anoma.hex.R
 import ly.anoma.hex.speech.SpeechPhase
 import ly.anoma.hex.typing.Suggestion
+import ly.anoma.hex.voicebuddy.BuddyChange
+import ly.anoma.hex.voicebuddy.SpeechBackend
 
 /** The keyboard's root view: the strip, then the keys or the Hex menu in their place. [compact] is Labs › Keyboard ›
  * Hardware keyboard: the strip alone, the keys left out, while a Bluetooth or USB keyboard is attached. */
@@ -24,6 +26,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
     private val strip = StripView(context, ime, this, compact)
     private val keys = KeyPlaneView(context, ime, this, feedback, size)
     private val menu: SpeechMenu
+    private val review = BuddyReviewView(context)
     private var phase = SpeechPhase.Idle
     /** Where the key held for More characters was, so TalkBack's focus can go back to it. */
     private var heldAt: IntArray? = null
@@ -51,6 +54,7 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (compact) keys.visibility = GONE
         menu = SpeechMenu(context, ime, strip::title, ::closeMenu).apply { visibility = GONE }
         addView(menu, LayoutParams(-1, keys.menuHeight))
+        addView(review.apply { visibility = GONE }, LayoutParams(-1, keys.menuHeight))
         status(SpeechPhase.Idle, context.getString(if (compact) R.string.keyboard_hint_hardware else R.string.keyboard_hint_hold))
     }
 
@@ -94,21 +98,33 @@ internal class KeyboardView(context: Context, private val ime: HexKeyboard, val 
         if (params.height == keys.menuHeight) return
         params.height = keys.menuHeight
         menu.layoutParams = params
+        review.layoutParams = review.layoutParams.apply { height = keys.menuHeight }
     }
     fun openMenu() {
-        if (compact || strip.recording) return
+        if (compact || strip.recording || review.visibility == VISIBLE) return
         closeEmoji()
         resizeMenu()
         keys.visibility = GONE; menu.visibility = VISIBLE
         strip.choosing = true; strip.menuOpened(); menu.home(); strip.update()
     }
-    fun openLanguageMenu() { openMenu(); menu.language() }
+    fun openLanguageMenu() { openMenu(); if (ime.preferences.remote.backend == SpeechBackend.Local) menu.language() }
     /** The strip's Clipboard tool: the menu's Clipboard page, which going back closes. */
     fun openClipboard() { openMenu(); if (menu.visibility == VISIBLE) menu.clipboardPage(direct = true) }
     fun openAccents(accents: List<String>, from: View) {
         openMenu(); if (menu.visibility != VISIBLE) return
         heldAt = IntArray(2).also(from::getLocationInWindow).let { intArrayOf(it[0] + from.width / 2, it[1] + from.height / 2) }
         menu.accents(accents) { accent -> closeMenu(); ime.engine.type(accent) }
+    }
+    /** What a speech service has heard so far, beside the waveform. */
+    fun heard(words: String) = strip.heard(words)
+    /** [change] in place of the keys until it is answered; null puts the keys back. */
+    fun review(change: BuddyChange?, save: (BuddyChange) -> Unit, dismiss: () -> Unit) {
+        if (change == null && review.visibility != VISIBLE) return
+        if (change != null) { closeMenu(); closeEmoji(); resizeMenu() }
+        fun done(answer: () -> Unit) = { review.visibility = GONE; keys.visibility = if (compact) GONE else VISIBLE; answer() }
+        if (change == null) return done {}()
+        review.show(change, done { save(change) }, done(dismiss))
+        keys.visibility = GONE; review.visibility = VISIBLE
     }
     fun backInMenu() { if (menu.visibility == VISIBLE) menu.back() }
     /** [configure] false: the caller sets typing up next (a new field), so the keys are drawn once. */

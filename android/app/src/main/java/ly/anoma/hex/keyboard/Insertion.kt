@@ -6,9 +6,18 @@ internal fun insertion(transcript: String, before: Char?, after: Char?): String 
     if (words.isEmpty()) return ""
     val opening = "([{“‘"
     val closing = ".,!?:;)]}”’"
-    val left = before != null && !before.isWhitespace() && before !in opening && words.first() !in closing
-    val right = after != null && !after.isWhitespace() && after !in closing && words.last() !in opening
+    val left = before != null && !before.isWhitespace() && before !in opening && words.first() !in closing &&
+        !unspaced(before, words.first())
+    val right = after != null && !after.isWhitespace() && after !in closing && words.last() !in opening &&
+        !unspaced(words.last(), after)
     return (if (left) " " else "") + words + (if (right) " " else "")
+}
+
+/** Chinese and Japanese write no spaces, and their own marks (，。「」) need none beside any script. */
+private fun unspaced(before: Char, after: Char): Boolean {
+    fun mark(c: Char) = c in '\u3000'..'\u303F' || c in '\uFF00'..'\uFFEF'
+    fun writes(c: Char) = mark(c) || c in '\u3040'..'\u30FF' || c in '\u3400'..'\u9FFF' || c in '\uF900'..'\uFAFF'
+    return mark(before) || mark(after) || writes(before) && writes(after)
 }
 
 /** A dictation going in at the cursor: [insertion]'s spacing around [before], and, when it starts a line

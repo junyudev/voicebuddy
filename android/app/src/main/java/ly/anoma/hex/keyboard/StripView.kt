@@ -103,6 +103,8 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
 
     private val well = FrameLayout(context)
     private val scope = DotScopeView(context)
+    /** The words a speech service has heard so far: they take the well's leading end and keep the newest in view. */
+    private val heardText = TextView(context)
     private val cancelKey = FrameLayout(context)
     private val hexKey = FrameLayout(context)
     private val hexFace = View(context)
@@ -245,6 +247,13 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         well.background = shape(color(R.color.sheet), pill / 2f)
         well.clipToOutline = true
         well.addView(scope, LayoutParams(-1, -1).apply { marginStart = dp(10); marginEnd = dp(10) })
+        heardText.apply {
+            useInter(450); setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); includeFontPadding = false
+            gravity = Gravity.CENTER_VERTICAL; maxLines = 1; setSingleLine(); ellipsize = TextUtils.TruncateAt.START
+            // Live text would talk over the person's own voice.
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO; visibility = GONE
+        }
+        well.addView(heardText, LayoutParams(-1, -1).apply { marginStart = dp(14); marginEnd = dp(14 + HEARD_SCOPE) })
         // TalkBack says "Recording" as the bar appears and "Transcribing" when it changes (a live region:
         // a pane title would stay behind as the keyboard window's name).
         scope.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -535,6 +544,15 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
     /** Before [status]: this phase's hint and whether it is idle, so the caller can close the menu first. */
     fun prepare(phase: SpeechPhase, hint: String) { this.hint = hint; idle = phase == SpeechPhase.Idle }
     fun setLevel(value: Float) = scope.push(value)
+    fun heard(words: String) {
+        val shown = words.isNotEmpty()
+        heardText.text = words.replace('\n', ' ')
+        if (shown == (heardText.visibility == VISIBLE)) return
+        heardText.visibility = if (shown) VISIBLE else GONE
+        scope.layoutParams = (scope.layoutParams as LayoutParams).apply {
+            width = if (shown) dp(HEARD_SCOPE) else -1; gravity = if (shown) Gravity.END else Gravity.NO_GRAVITY
+        }
+    }
 
     /** Idle: suggestions and the Hex mark. Dictating: the mark is ✓ and the well grows out of it, leftwards (or
      * rightwards with the Hex key on the left). */
@@ -613,6 +631,9 @@ internal class StripView(context: Context, private val ime: HexKeyboard, private
         addState(intArrayOf(), GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(fill) })
     }
 }
+
+/** The waveform's width in dp beside the words heard so far. */
+private const val HEARD_SCOPE = 44
 
 /** [size] in dp as pixels. The strip's words are in dp, not sp: as Gboard's suggestions (Gboard 15.1, emulator),
  * they keep their size whatever the system font size, so a larger font never crowds the strip. */

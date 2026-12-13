@@ -54,6 +54,14 @@ import ly.anoma.hex.typing.AdaptiveTouchModel
 import ly.anoma.hex.typing.AdaptiveTouchStore
 import ly.anoma.hex.typing.TypingPreferences
 import ly.anoma.hex.updates.Updates
+import ly.anoma.hex.voicebuddy.BuddyPage
+import ly.anoma.hex.voicebuddy.Prompt
+import ly.anoma.hex.voicebuddy.PromptPage
+import ly.anoma.hex.voicebuddy.RemoteSettings
+import ly.anoma.hex.voicebuddy.ReviewCard
+import ly.anoma.hex.voicebuddy.SpeechBackend
+import ly.anoma.hex.voicebuddy.SpeechEntry
+import ly.anoma.hex.voicebuddy.SpeechPage
 import ly.anoma.hex.words.ImportedWordsRows
 import ly.anoma.hex.words.WordReplacementsPage
 import ly.anoma.hex.words.WordsFilePage
@@ -68,10 +76,13 @@ private enum class Page(val title: Int) {
     Policy(R.string.settings_privacy_policy), Licences(R.string.settings_licences), Licence(R.string.settings_licences),
     Feedback(R.string.feedback_send_feedback), Diagnostics(R.string.diagnostics),
     Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
-    HoldDelays(R.string.hold_delay), Holds(R.string.hold_space), Sounds(R.string.dictation_sound);
+    HoldDelays(R.string.hold_delay), Holds(R.string.hold_space), Sounds(R.string.dictation_sound),
+    Speech(R.string.vb_speech), Buddy(R.string.vb_prompts_rules), DictationPrompt(R.string.vb_prompt_dictation), BuddyPrompt(R.string.vb_buddy_rules);
     val parent get() = when (this) {
         Diagnostics, KeyColors, HoldDelays, Holds, Sounds -> Labs
-        Language, Styles, Replacements, WordsFile -> Dictation
+        Language, Styles, Replacements, WordsFile, Speech -> Dictation
+        Buddy -> Speech
+        DictationPrompt, BuddyPrompt -> Buddy
         Layout, Height -> Keyboard
         Policy, Licences -> Privacy
         Licence -> Licences
@@ -150,12 +161,14 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     // Observe them even while trying the keyboard inside this page.
     var revision by remember { mutableIntStateOf(0) }
     DisposableEffect(context) {
-        val stores = listOf("speech", "typing", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE).map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
+        val stores = listOf("speech", "typing", AdaptiveTouchStore.FILE, ModelChoiceStore.FILE, RemoteSettings.FILE).map { context.getSharedPreferences(it, Context.MODE_PRIVATE) }
         val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> revision++ }
         stores.forEach { it.registerOnSharedPreferenceChangeListener(changed) }
         onDispose { stores.forEach { it.unregisterOnSharedPreferenceChangeListener(changed) } }
     }
     val automatic = remember(revision, LocalConfiguration.current) { speech.spoken }
+    // This phone's model has choices VoiceBuddy Cloud and GPT don't: they are shown only while it dictates.
+    val onPhone = remember(revision) { speech.remote.backend == SpeechBackend.Local }
     // What Automatic dictates in: one language, or with Labs › Automatic listens for the language those it chooses among.
     val automaticChoices = remember(revision, LocalConfiguration.current) { speech.automaticCandidates }
     val listenForLanguage = remember(revision) { speech.listenForLanguage }
@@ -363,6 +376,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 Action(stringResource(R.string.home_clear), clear)
                             }
                         }
+                        ReviewCard(speech.remote, revision)
                         if (notice != null) Label(notice, muted = true, size = 14, lines = 3)
                         if (testOnHome) PracticeCard(practice, Modifier.onGloballyPositioned {
                             practiceCard = it.boundsInWindow()
@@ -384,31 +398,39 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                     }
                     Page.Dictation -> {
                         Card {
-                            Entry(stringResource(R.string.settings_style), value = stringResource(style.label), action = { open(Page.Styles) })
+                            SpeechEntry(speech, revision) { open(Page.Speech) }
+                            Rule(); Entry(stringResource(R.string.settings_style), value = stringResource(style.label), action = { open(Page.Styles) })
                             Rule(); Toggle(stringResource(R.string.dictation_lowercase), stringResource(R.string.dictation_lowercase_detail),
                                 lowercase) { speech.lowercase = it }
-                            Rule(); Toggle(stringResource(R.string.dictation_format_lists), stringResource(R.string.dictation_format_lists_detail),
-                                formatLists) { speech.formatLists = it }
-                            Rule(); Toggle(stringResource(R.string.dictation_spoken_punctuation), stringResource(R.string.dictation_spoken_punctuation_detail),
-                                spokenPunctuation) { speech.spokenPunctuation = it }
+                            if (onPhone) {
+                                Rule(); Toggle(stringResource(R.string.dictation_format_lists), stringResource(R.string.dictation_format_lists_detail),
+                                    formatLists) { speech.formatLists = it }
+                                Rule(); Toggle(stringResource(R.string.dictation_spoken_punctuation), stringResource(R.string.dictation_spoken_punctuation_detail),
+                                    spokenPunctuation) { speech.spokenPunctuation = it }
+                            }
                             Rule(); Toggle(stringResource(R.string.dictation_end_with_period), stringResource(R.string.dictation_end_with_period_detail),
                                 endWithPeriod) { speech.endWithPeriod = it }
-                            Rule(); Entry(stringResource(R.string.settings_dictation_language),
-                                if (selectedLanguage == null) languageList else null,
-                                selectedLanguage?.label ?: stringResource(R.string.settings_automatic), { open(Page.Language) })
+                            if (onPhone) {
+                                Rule(); Entry(stringResource(R.string.settings_dictation_language),
+                                    if (selectedLanguage == null) languageList else null,
+                                    selectedLanguage?.label ?: stringResource(R.string.settings_automatic), { open(Page.Language) })
+                            }
                         }
                         Card {
                             // Whisper translates only into English, and Hex offers it only for Spanish: say which pair, and when
                             // the Dictation language means the switch does nothing.
-                            Toggle(stringResource(R.string.settings_translate), stringResource(when {
-                                !translatable -> R.string.settings_translate_needs_spanish
-                                listening -> R.string.settings_translate_heard
-                                else -> R.string.settings_translate_detail
-                            }), translate, noteLines = 3) { speech.translation = it }
-                            Rule(); Toggle(stringResource(R.string.settings_clean),
-                                stringResource(if (cleanAvailable) R.string.settings_clean_detail else R.string.settings_clean_unavailable),
-                                clean && cleanAvailable, enabled = cleanAvailable) { speech.clean = it }
-                            Rule(); Toggle(stringResource(R.string.dictation_vocabulary), stringResource(R.string.dictation_vocabulary_detail),
+                            if (onPhone) {
+                                Toggle(stringResource(R.string.settings_translate), stringResource(when {
+                                    !translatable -> R.string.settings_translate_needs_spanish
+                                    listening -> R.string.settings_translate_heard
+                                    else -> R.string.settings_translate_detail
+                                }), translate, noteLines = 3) { speech.translation = it }
+                                Rule(); Toggle(stringResource(R.string.settings_clean),
+                                    stringResource(if (cleanAvailable) R.string.settings_clean_detail else R.string.settings_clean_unavailable),
+                                    clean && cleanAvailable, enabled = cleanAvailable) { speech.clean = it }
+                                Rule()
+                            }
+                            Toggle(stringResource(R.string.dictation_vocabulary), stringResource(R.string.dictation_vocabulary_detail),
                                 customVocabulary) { speech.customVocabulary = it }
                             if (customVocabulary) {
                                 val ink = colorResource(R.color.ink)
@@ -422,7 +444,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             }
                             WordsRows(speech, words, revision, customVocabulary, { open(Page.Replacements) }, { open(Page.WordsFile) })
                         }
-                        Card {
+                        if (onPhone) Card {
                             val action = modelAction(model)
                             Entry(stringResource(R.string.model_title), modelStatus(model), action?.let { stringResource(it) } ?: "",
                                 if (action != null) download else null)
@@ -487,7 +509,7 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                         }
                         Label(stringResource(R.string.settings_privacy_speech_requests), muted = true, size = 14, lines = Int.MAX_VALUE)
                         Label(stringResource(R.string.settings_privacy_speech_recognizer), muted = true, size = 14, lines = Int.MAX_VALUE)
-                        Label(stringResource(R.string.settings_privacy_feedback), muted = true, size = 14, lines = Int.MAX_VALUE)
+                        if (Feedback.available) Label(stringResource(R.string.settings_privacy_feedback), muted = true, size = 14, lines = Int.MAX_VALUE)
                         // Hex Preview's update check; Play builds have none.
                         stringResource(R.string.settings_privacy_updates).takeIf { it.isNotEmpty() }?.let {
                             Label(it, muted = true, size = 14, lines = Int.MAX_VALUE)
@@ -497,6 +519,10 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Rule(); Entry(stringResource(R.string.settings_licences), action = { open(Page.Licences) })
                         }
                     }
+                    Page.Speech -> SpeechPage(speech.remote, revision) { open(Page.Buddy) }
+                    Page.Buddy -> BuddyPage(speech.remote, revision) { open(if (it == Prompt.Dictation) Page.DictationPrompt else Page.BuddyPrompt) }
+                    Page.DictationPrompt -> PromptPage(speech.remote, Prompt.Dictation)
+                    Page.BuddyPrompt -> PromptPage(speech.remote, Prompt.Buddy)
                     Page.Feedback -> FeedbackForm(done = { open(Page.Home) })
                     Page.Diagnostics -> if (BuildConfig.DIAGNOSTICS) DiagnosticsPage()
                     Page.Replacements -> WordReplacementsPage(speech, words, revision)

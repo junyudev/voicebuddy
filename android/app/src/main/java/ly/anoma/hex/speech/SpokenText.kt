@@ -24,6 +24,16 @@ internal object SpokenText {
         return FrenchSpacing.apply(finished(styled, options, language), language)
     }
 
+    /** A speech service's dictation, already punctuated and cleaned: this phone's own words (Word replacements, learned
+     * fixes, custom vocabulary) and its last-letter settings. Casual ends without a full stop. */
+    fun written(text: String, options: SpeechOptions): String {
+        val fixed = DictationFixes.apply(WordReplacements.without(options.fixes, options.replacements),
+            WordReplacements.apply(options.replacements, text.trim()))
+        val stops = options.style == Style.Verbatim || options.endWithPeriod && options.style != Style.Casual
+        val lines = if (stops) fixed else fixed.split('\n').joinToString("\n", transform = ::droppingFinalFullStop)
+        return finished(lines, options, options.spoken.code)
+    }
+
     /** Lowercase follows the language's own case: Turkish İ is i and I is ı. */
     private fun finished(styled: String, options: SpeechOptions, language: String): String {
         val text = VocabularySpelling.apply(options.vocabulary, styled)

@@ -5,6 +5,10 @@
 -keep class ly.anoma.hex.speech.Parakeet {
     native <methods>;
 }
+# So does libvoicebuddy.
+-keep class ly.anoma.hex.voicebuddy.CloudNative {
+    native <methods>;
+}
 
 # Drop diagnostic calls from managed release code, including dependencies.
 -assumenosideeffects class android.util.Log {

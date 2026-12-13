@@ -4,6 +4,7 @@ import java.nio.file.StandardCopyOption
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.Properties
+import javax.inject.Inject
 
 plugins {
     id("com.android.application")
@@ -215,6 +216,28 @@ abstract class BrandStrings : DefaultTask() {
     }
 }
 
+/** VoiceBuddy Cloud's Rust client, built with the NDK (scripts/build-voice-buddy.sh). */
+abstract class BuildVoiceBuddy @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:InputFile @get:PathSensitive(PathSensitivity.RELATIVE) abstract val script: RegularFileProperty
+    @get:Internal abstract val ndk: DirectoryProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @TaskAction fun build() {
+        exec.exec {
+            environment("ANDROID_NDK_HOME", ndk.get().asFile.path)
+            commandLine("sh", script.get().asFile.path, output.get().asFile.path)
+        }
+    }
+}
+val buildVoiceBuddy by tasks.registering(BuildVoiceBuddy::class) {
+    val crates = rootProject.file("../crates")
+    sources.from(listOf("voice-buddy", "voice-buddy-jni").map { crate ->
+        fileTree(crates.resolve(crate)) { include("Cargo.toml", "Cargo.lock", "src/**") }
+    })
+    script.set(rootProject.file("scripts/build-voice-buddy.sh"))
+    ndk.set(androidComponents.sdkComponents.ndkDirectory)
+}
+
 androidComponents {
     onVariants { variant ->
         val brand = tasks.register<BrandStrings>("brand${variant.name.replaceFirstChar(Char::uppercase)}Strings") {
@@ -223,6 +246,7 @@ androidComponents {
             own.set(file("src/voicebuddy/res"))
         }
         variant.sources.res?.addGeneratedSourceDirectory(brand, BrandStrings::output)
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(buildVoiceBuddy, BuildVoiceBuddy::output)
     }
 }
 
@@ -286,4 +310,6 @@ dependencies {
     // The keyboard's emoji panel (Apache 2.0): categories, recents and skin tones, all kept on the device.
     implementation("androidx.emoji2:emoji2-emojipicker:1.7.0")
     testImplementation("junit:junit:4.13.2")
+    // Android's own org.json is only a stub off a phone.
+    testImplementation("org.json:json:20250517")
 }

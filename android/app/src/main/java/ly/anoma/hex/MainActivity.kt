@@ -19,21 +19,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -44,6 +50,10 @@ import ly.anoma.hex.keyboard.speechNote
 import ly.anoma.hex.speech.*
 import ly.anoma.hex.typing.TypingPreferences
 import ly.anoma.hex.updates.Updates
+import ly.anoma.hex.voicebuddy.HexSpeech
+import ly.anoma.hex.voicebuddy.SpeechBackend
+import ly.anoma.hex.voicebuddy.SpeechSetup
+import ly.anoma.hex.voicebuddy.label
 
 internal data class Setup(val mic: Boolean = false, val enabled: Boolean = false, val chosen: Boolean = false,
                          val micNeedsSettings: Boolean = false) {
@@ -92,7 +102,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        capture = MicCapture(applicationContext, LocalSpeech(applicationContext), DictationPlace.Home,
+        capture = MicCapture(applicationContext, HexSpeech(applicationContext), DictationPlace.Home,
             // Home's Dictate bar too: onStop cancels, so the screen mustn't sleep mid-dictation.
             update = { next, reason -> phase = next; notice = speechNote(reason); window.keepAwake(next) },
             meter = {}, insert = { text, _, _, _ -> transcript = text })
@@ -129,7 +139,7 @@ class MainActivity : ComponentActivity() {
                 else SetupScreen(page, setup, ::go, ::askForMic,
                     enable = { enabling = true; startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
                     choose = { imm.showInputMethodPicker() }, model = model, download = ::downloadModel, rowAction = ::modelRowAction,
-                    language = remember(LocalConfiguration.current) { speech.phoneLanguage })
+                    language = remember(LocalConfiguration.current) { speech.phoneLanguage }, speech = speech)
             }
         }
     }
@@ -173,7 +183,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onResume() {
-        super.onResume(); refresh(); Updates.appOpened(this)
+        super.onResume(); refresh(); SpeechSetup.refresh(this); Updates.appOpened(this)
         // Labs › Pick the English model for this phone acts here, on a Hex screen, never from the keyboard.
         ModelChoiceStore(this).opened()
     }
@@ -207,8 +217,23 @@ internal fun HexTheme(content: @Composable () -> Unit) {
 @Composable
 private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> Unit, enable: () -> Unit, choose: () -> Unit,
                         model: ModelStore.State, download: () -> Unit, rowAction: () -> Unit,
-                        language: PhoneLanguage) {
+                        language: PhoneLanguage, speech: SpeechPreferences) {
     val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    // Where dictation goes. VoiceBuddy Cloud unless this phone's model was already chosen: nothing is registered or
+    // downloaded until the first tap on the button.
+    var onPhone by rememberSaveable { mutableStateOf(speech.remote.backend == SpeechBackend.Local && model != ModelStore.State.Available) }
+    val cloudReady = SpeechSetup.cloud != null
+    val gpt = speech.remote.backend == SpeechBackend.Gpt
+    fun prepare() = when {
+        onPhone -> download()
+        gpt -> Unit
+        !cloudReady -> SpeechSetup.register(context)
+        speech.remote.backend == SpeechBackend.Local -> speech.remote.backend = SpeechBackend.Cloud
+        else -> Unit
+    }
+    // Setup can reopen on the practice page, past the button that prepares the Cloud.
+    LaunchedEffect(page) { if (page == 2 && !onPhone && !gpt && !cloudReady) SpeechSetup.register(context) }
     var text by remember(page) { mutableStateOf("") }
     val keyboard = LocalSoftwareKeyboardController.current
     Surface(Modifier.fillMaxSize()) {
@@ -224,7 +249,7 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    if (page == 2) Practice(text, { text = it }, setup, choose, model)
+                    if (page == 2) Practice(text, { text = it }, setup, choose, model.takeIf { onPhone })
                     else {
                         // Moves on by itself once the last step is done here, as iPhone Hex's setup does
                         // (not when Back returns to a page that was already done).
@@ -234,10 +259,20 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                             wasReady = setup.ready
                         }
                         Spacer(Modifier.height(20.dp))
-                        OnDevice()
-                        Spacer(Modifier.height(14.dp))
                         Heading(stringResource(R.string.setup_welcome_title))
                         Spacer(Modifier.height(24.dp))
+                        // GPT is chosen in Settings: running setup again keeps it.
+                        if (!gpt) Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(colors.surfaceVariant)) {
+                            SpeechChoice(SpeechBackend.Cloud, when {
+                                SpeechSetup.work == SpeechSetup.Work.Registering -> stringResource(R.string.vb_cloud_setting_up)
+                                !onPhone && !cloudReady && SpeechSetup.failure != null -> SpeechSetup.failure!!
+                                else -> stringResource(R.string.vb_setup_cloud_detail)
+                            }, !onPhone) { onPhone = false; if (SpeechSetup.failure != null || cloudReady) prepare() }
+                            HorizontalDivider(Modifier.padding(start = 16.dp), color = colors.outline)
+                            SpeechChoice(SpeechBackend.Local, stringResource(R.string.vb_setup_phone_detail), onPhone) {
+                                SpeechSetup.cancel(); onPhone = true; speech.remote.backend = SpeechBackend.Local
+                            }
+                        }
                         Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(16.dp))
                             .padding(horizontal = 16.dp)) {
                             SetupRow(stringResource(R.string.setup_microphone), stringResource(
@@ -248,10 +283,12 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                                 setup.enabled -> R.string.setup_keyboard_enabled
                                 else -> R.string.setup_keyboard_off
                             }), setup.chosen)
-                            HorizontalDivider(color = colors.outline)
-                            ModelRow(model, rowAction)
-                            HorizontalDivider(color = colors.outline)
-                            SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
+                            if (onPhone) {
+                                HorizontalDivider(color = colors.outline)
+                                ModelRow(model, rowAction)
+                                HorizontalDivider(color = colors.outline)
+                                SetupRow(stringResource(R.string.setup_language), languageNote(language), false)
+                            }
                         }
                         // Said before Android's own warning, which every keyboard gets, so it isn't a surprise.
                         if (setup.next == Next.Keyboard) Detail(stringResource(R.string.setup_keyboard_warning))
@@ -267,8 +304,8 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
                     Button(onClick = {
                         if (page == 2) { keyboard?.hide(); go(3) }
                         else {
-                            // The first tap starts the speech model's download, as Get started did.
-                            download()
+                            // The first tap sets up where dictation goes: VoiceBuddy Cloud, or the speech model's download.
+                            prepare()
                             when (next) {
                                 Next.Microphone, Next.MicrophoneSettings -> ask()
                                 Next.Keyboard -> enable()
@@ -287,9 +324,10 @@ private fun SetupScreen(page: Int, setup: Setup, go: (Int) -> Unit, ask: () -> U
 }
 
 /** The try page: a field with Hex's keyboard up. A first dictation is confirmed, and when the smaller built-in model
- * wrote it (the download still running), that is said too, so its result isn't taken for Hex's own. */
+ * wrote it (the download still running), that is said too, so its result isn't taken for Hex's own. [model]: null when a
+ * service writes it instead. */
 @Composable
-private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choose: () -> Unit, model: ModelStore.State) {
+private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choose: () -> Unit, model: ModelStore.State?) {
     val keyboard = LocalSoftwareKeyboardController.current
     Spacer(Modifier.height(16.dp))
     Heading(stringResource(R.string.setup_try_title))
@@ -315,7 +353,7 @@ private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choos
     LaunchedEffect(last) {
         val dictation = last
         if (dictation != null && dictation !== before && dictation.place == DictationPlace.Keyboard && dictation.insertedMs != null)
-            builtIn = model != ModelStore.State.Ready
+            builtIn = model != null && model != ModelStore.State.Ready
     }
     val note = when {
         builtIn == true -> when (model) {
@@ -324,15 +362,21 @@ private fun Practice(text: String, change: (String) -> Unit, setup: Setup, choos
             else -> stringResource(R.string.setup_try_built_in)
         }
         builtIn == false -> null
+        model == null -> if (SpeechSetup.work == SpeechSetup.Work.Registering) stringResource(R.string.vb_cloud_setting_up) else SpeechSetup.failure
         model is ModelStore.State.Loading -> stringResource(R.string.setup_try_model_loading, model.percent)
         model is ModelStore.State.Retry || model == ModelStore.State.WaitingForWifi -> modelStatus(model)
         else -> null
     }
-    if (builtIn != null) {
+    val insertedBefore = remember { dictationsInserted.value }
+    val inserted by dictationsInserted.collectAsState()
+    if (builtIn != null || model == null && inserted > insertedBefore) {
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.setup_try_done), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
     }
     if (note != null) Detail(note)
+    val context = LocalContext.current
+    if (model == null && SpeechSetup.cloud == null && SpeechSetup.failure != null) TextButton(onClick = { SpeechSetup.register(context) },
+        contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.model_try_again)) }
 }
 
 @Composable private fun Heading(text: String) = Text(text, fontSize = 34.sp, lineHeight = 39.sp,
@@ -356,13 +400,15 @@ private fun SetupRow(title: String, note: String, ready: Boolean) {
     }
 }
 
-/** "100% on device", as the welcome page had it. */
-@Composable private fun OnDevice() {
-    Row(Modifier.height(28.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50))
-        .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(13.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(R.string.setup_on_device), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+/** One place dictation can go, picked like a radio button. */
+@Composable private fun SpeechChoice(backend: SpeechBackend, note: String, chosen: Boolean, pick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().selectable(chosen, role = Role.RadioButton, onClick = pick).heightIn(min = 76.dp)
+        .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(backend.label), fontWeight = FontWeight.Medium)
+            Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+        Icon(painterResource(R.drawable.ic_check), null, Modifier.padding(start = 12.dp).size(20.dp).alpha(if (chosen) 1f else 0f))
     }
 }
 
