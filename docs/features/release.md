@@ -54,7 +54,8 @@ It refuses a version already published or a commit Windows wasn't built
 from, then builds and notarizes the Mac app, uploads it with the Windows
 run's files, creates the GitHub release `v<version>`, and switches the
 manifests last.
-A site change deploys on its own: `wrangler deploy` from `web/`.
+A site change deploys on its own: `wrangler deploy` from `web/`, which also
+bundles `web/src` ([the site](../../web/README.md)).
 
 ## Android
 
