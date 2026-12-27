@@ -15,7 +15,7 @@ section: utils
 priority: optional
 maintainer: junyudev
 vendor: junyudev
-homepage: https://github.com/junyudev/superhex
+homepage: https://github.com/junyudev/voicebuddy
 license: MIT
 description: |-
   VoiceBuddy voice dictation: hold a key, speak, and it types.

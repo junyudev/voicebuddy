@@ -1,6 +1,6 @@
 # VoiceBuddy fork
 
-This is `junyudev/superhex`. Read [the identity contract](docs/features/branding.md)
+This is `junyudev/voicebuddy`. Read [the identity contract](docs/features/branding.md)
 before changing names, paths or installation. Keep upstream translation keys
 and tables intact. Install with `scripts/install-app.sh` or
 `scripts/install-linux.sh` (`--local` for this checkout).

@@ -423,7 +423,7 @@ struct ContentView: View {
             }
 
             SettingsCard {
-                Link(destination: URL(string: "https://github.com/junyudev/superhex")!) {
+                Link(destination: URL(string: "https://github.com/junyudev/voicebuddy")!) {
                     SettingsLinkLabel(title: "VoiceBuddy", icon: "chevron.left.forwardslash.chevron.right", trailingIcon: "arrow.up.right")
                 }
 

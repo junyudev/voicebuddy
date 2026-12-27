@@ -31,7 +31,7 @@ Hex's inbox.
 ```ts
 Install VoiceBuddy                              // setup.superhex-source
 ├── scripts/install-app.sh or scripts/install-linux.sh
-│   ├── Clone https://github.com/junyudev/superhex.git at remote HEAD
+│   ├── Clone https://github.com/junyudev/voicebuddy.git at remote HEAD
 │   └── --local builds the current checkout
 ├── macOS
 │   ├── Sign with a local Developer ID when available, otherwise ad hoc;

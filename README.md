@@ -17,7 +17,7 @@ To build from source instead, install Xcode 26 or later, Rust with rustup,
 Git, CMake, jq and pkg-config. Then run
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/junyudev/superhex/HEAD/scripts/install-app.sh | bash
+curl -fsSL https://raw.githubusercontent.com/junyudev/voicebuddy/HEAD/scripts/install-app.sh | bash
 ```
 
 The installer builds the repository's current default branch, signs with a
@@ -36,7 +36,7 @@ macOS may ask for new permissions.
 With the [Linux build dependencies](docs/linux.md) installed, run
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/junyudev/superhex/HEAD/scripts/install-linux.sh | bash
+curl -fsSL https://raw.githubusercontent.com/junyudev/voicebuddy/HEAD/scripts/install-linux.sh | bash
 ```
 
 Or run `scripts/install-linux.sh --local` from a checkout. Open VoiceBuddy

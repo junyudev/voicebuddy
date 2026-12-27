@@ -35,4 +35,4 @@ Some Labs features save more, only after you turn them on, and never send it:
 Privacy, in Settings, says how to delete each one. Uninstalling VoiceBuddy removes everything except the words in Android's personal dictionary.
 
 Contact
-Ask at https://github.com/junyudev/superhex/issues. To report a security problem privately, use https://github.com/junyudev/superhex/security/advisories/new.
+Ask at https://github.com/junyudev/voicebuddy/issues. To report a security problem privately, use https://github.com/junyudev/voicebuddy/security/advisories/new.
