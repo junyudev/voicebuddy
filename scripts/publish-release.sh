@@ -17,7 +17,7 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 version=$(cat "$root/app/version.txt")
 notes="$root/docs/features/releases/$version.md"
-repo=junyudev/superhex
+repo=junyudev/voicebuddy
 bucket=voicebuddy-releases
 host=https://dl.voicebuddy.jyu.app
 app=voicebuddy

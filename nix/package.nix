@@ -304,7 +304,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   meta = {
     description = "Local-first voice dictation (Linux beta)";
-    homepage = "https://github.com/junyudev/superhex";
+    homepage = "https://github.com/junyudev/voicebuddy";
     license = lib.licenses.mit;
     mainProgram = "voicebuddy";
     platforms = [

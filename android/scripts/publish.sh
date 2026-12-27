@@ -17,7 +17,7 @@ version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' "$gradle")
 code=$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' "$gradle")
 minsdk=$(sed -n 's/^ *minSdk = \([0-9]*\)$/\1/p' "$gradle")
 notes="$root/docs/features/releases/android-$version.md"
-repo=junyudev/superhex
+repo=junyudev/voicebuddy
 bucket=voicebuddy-releases
 host=https://dl.voicebuddy.jyu.app
 manifest=voicebuddy/android/stable.json

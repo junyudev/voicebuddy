@@ -11,7 +11,7 @@ VoiceBuddy Cloud, GPT through their own Codex sign-in, or a model on this
 computer. The `voicebuddy` command drives the app and reads what it keeps on
 this computer.
 
-Website: https://voicebuddy.jyu.app. Source: https://github.com/junyudev/superhex
+Website: https://voicebuddy.jyu.app. Source: https://github.com/junyudev/voicebuddy
 (MIT), built on https://github.com/anomalyco/hex.
 
 ## Check what is installed

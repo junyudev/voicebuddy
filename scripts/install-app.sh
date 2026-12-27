@@ -1,12 +1,12 @@
 #!/bin/bash
-# Install the current HEAD of junyudev/superhex. Also works via `curl | bash`.
+# Install the current HEAD of junyudev/voicebuddy. Also works via `curl | bash`.
 set -euo pipefail
 
 usage() {
   cat <<'HELP'
 Usage: install-app.sh [--local] [--no-open]
 
-Build and install VoiceBuddy.app from https://github.com/junyudev/superhex HEAD.
+Build and install VoiceBuddy.app from https://github.com/junyudev/voicebuddy HEAD.
 Requires Apple silicon, macOS 15+, Xcode 26+, Rust, CMake, jq and pkg-config.
 Uses a Developer ID certificate when available; otherwise signs ad hoc.
 
@@ -68,7 +68,7 @@ else
   mkdir -p "$cache"
   temporary=$(mktemp -d "$cache/source.XXXXXX")
   root="$temporary/source"
-  git clone --depth 1 https://github.com/junyudev/superhex.git "$root" >&2
+  git clone --depth 1 https://github.com/junyudev/voicebuddy.git "$root" >&2
   export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-"$cache/target"}
 fi
 commit=$(git -C "$root" rev-parse HEAD)

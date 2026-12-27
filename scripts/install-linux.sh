@@ -9,7 +9,7 @@ for argument in "$@"; do
     --local) local_build=1 ;;
     --help|-h)
       echo 'Usage: install-linux.sh [--local]'
-      echo 'Build junyudev/superhex HEAD, or the current checkout with --local.'
+      echo 'Build junyudev/voicebuddy HEAD, or the current checkout with --local.'
       exit 0 ;;
     *) echo 'Usage: install-linux.sh [--local]' >&2; exit 1 ;;
   esac
@@ -27,7 +27,7 @@ else
   mkdir -p "$cache"
   temporary=$(mktemp -d "$cache/source.XXXXXX")
   root="$temporary/source"
-  git clone --depth 1 https://github.com/junyudev/superhex.git "$root"
+  git clone --depth 1 https://github.com/junyudev/voicebuddy.git "$root"
   export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-"$cache/target"}
 fi
 cd "$root"
