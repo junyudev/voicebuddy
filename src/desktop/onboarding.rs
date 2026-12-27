@@ -653,9 +653,9 @@ fn grantable(state: PermissionState) -> bool {
     )
 }
 
-// VoiceBuddy's identity before voicebuddy.jyu.app. No upstream installation
-// shares our permission scope.
-pub const LEGACY_MAC_BUNDLE_IDS: [&str; 1] = ["io.github.junyudev.voicebuddy"];
+/// Upstream's list of retired bundle identifiers. VoiceBuddy has none, and no
+/// upstream installation shares its permission scope.
+pub const LEGACY_MAC_BUNDLE_IDS: [&str; 0] = [];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TccResetOutcome {
@@ -2533,7 +2533,6 @@ mod tests {
 
     #[test]
     fn tcc_services_scope_own_resets_narrowly_and_legacy_cleanup_across_shared_pane() {
-        assert_eq!(LEGACY_MAC_BUNDLE_IDS, ["io.github.junyudev.voicebuddy"]);
         assert_eq!(default_mac_bundle_id(None), "app.jyu.voicebuddy");
         assert_eq!(default_mac_bundle_id(Some("0")), "app.jyu.voicebuddy");
         assert_eq!(default_mac_bundle_id(Some("1")), "app.jyu.voicebuddy.test");

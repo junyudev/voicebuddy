@@ -60,11 +60,6 @@ quoted = '"' + executable.replace('\\', '\\\\').replace('"', '\\"').replace('`',
 text = (Path(root) / 'packaging/app.jyu.voicebuddy.desktop').read_text()
 Path(destination).write_text(text.replace('@HEX_BIN@', quoted).replace('[Desktop Entry]', '[Desktop Entry]\nX-VoiceBuddy-Managed=true'))
 PY
-# The launcher VoiceBuddy installed before voicebuddy.jyu.app.
-previous="$applications/io.github.junyudev.voicebuddy.desktop"
-if [ -f "$previous" ] && [ ! -L "$previous" ] && grep -Fxq 'X-VoiceBuddy-Managed=true' "$previous"; then
-  rm -f "$previous"
-fi
 icons="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
 mkdir -p "$icons"
 for icon in "$root"/packaging/linux/icons/hicolor/*/apps/app.jyu.voicebuddy.png; do

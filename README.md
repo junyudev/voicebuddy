@@ -25,11 +25,7 @@ local Developer ID if available or ad hoc otherwise, and opens
 `/Applications/VoiceBuddy.app`. To build a checkout instead, run
 `scripts/install-app.sh --local`. Add `--no-open` to skip launch.
 
-**Upgrading from Superhex** — the installer quits the old Superhex app
-and moves it to the Trash after replacing VoiceBuddy. On first launch,
-VoiceBuddy moves the old data and config folders into place unless VoiceBuddy
-already keeps settings there. Your upstream Hex installation stays separate.
-macOS may ask for new permissions.
+Your upstream Hex installation stays separate.
 
 ## Install on Linux
 

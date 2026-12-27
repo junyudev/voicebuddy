@@ -137,21 +137,9 @@ end;
 
 { An earlier version left running would hold the instance lock. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
-var
-  Previous, Destination: String;
 begin
-  Result := '';
   StopManagedHex();
-  Previous := ExpandConstant('{userappdata}\superhex');
-  Destination := ExpandConstant('{userappdata}\voicebuddy');
-  if (CompareText(ExpandConstant('{app}'), Destination) <> 0) or
-     DirExists(Destination) or not DirExists(Previous) then Exit;
-  if not RenameFile(Previous, Destination) then
-  begin
-    Result := 'Could not move Superhex data to VoiceBuddy. Quit Superhex and try again.';
-    Exit;
-  end;
-  Log('Moved Superhex data to ' + Destination);
+  Result := '';
 end;
 
 function MoveFileExW(lpExistingFileName, lpNewFileName: String; dwFlags: DWORD): BOOL;

@@ -47,7 +47,7 @@ cleanup() {
 }
 stop_bundle() {
   [ -d "$1" ] || return 0
-  local executable="$1/Contents/MacOS/${2:-voicebuddy}"
+  local executable="$1/Contents/MacOS/voicebuddy"
   local pids
   executable=$(printf '%s' "$executable" | sed 's/[][(){}.^$*+?|\\]/\\&/g')
   pids=$(pgrep -f "^$executable([[:space:]]|$)" || true)
@@ -85,11 +85,10 @@ install_dir=${VOICEBUDDY_INSTALL_DIR:-/Applications}
 installed_bundle="$install_dir/VoiceBuddy.app"
 if [ -e "$installed_bundle" ] || [ -L "$installed_bundle" ]; then
   existing_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$installed_bundle/Contents/Info.plist" 2>/dev/null || true)
-  # io.github.junyudev.voicebuddy was VoiceBuddy's identity before voicebuddy.jyu.app.
-  case "$existing_id" in
-    app.jyu.voicebuddy | io.github.junyudev.voicebuddy) ;;
-    *) echo "Refusing to replace $installed_bundle: it is not VoiceBuddy." >&2; exit 1 ;;
-  esac
+  if [ "$existing_id" != app.jyu.voicebuddy ]; then
+    echo "Refusing to replace $installed_bundle: it is not VoiceBuddy." >&2
+    exit 1
+  fi
 fi
 mkdir -p "$install_dir"
 # Stage and verify before stopping or replacing an installed copy.
@@ -106,12 +105,6 @@ if ! mv "$staging/VoiceBuddy.app" "$installed_bundle"; then
   exit 1
 fi
 '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister' -f "$installed_bundle"
-previous="$install_dir/Superhex.app"
-if [ -d "$previous" ] && [ ! -L "$previous" ] &&
-   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$previous/Contents/Info.plist" 2>/dev/null || true)" = io.github.junyudev.superhex ]; then
-  stop_bundle "$previous" superhex
-  /usr/bin/trash "$previous"
-fi
 if [ "$launch" = 1 ]; then
   # LaunchServices can still be retiring the copy that just quit (-600).
   open "$installed_bundle" 2>/dev/null || { sleep 1; open "$installed_bundle"; }

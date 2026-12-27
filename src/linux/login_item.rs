@@ -103,21 +103,9 @@ pub(crate) fn program(entry: &str) -> Option<PathBuf> {
     }
 }
 
-/// Managed autostart entries under earlier names: Hex's `hex.desktop` as
-/// branded, and VoiceBuddy's app id before voicebuddy.jyu.app.
-const LEGACY_ENTRIES: [&str; 2] = [
-    "voicebuddy.desktop",
-    "io.github.junyudev.voicebuddy.desktop",
-];
-
 fn move_legacy_entry_in(directory: &Path) -> Result<()> {
-    LEGACY_ENTRIES
-        .iter()
-        .try_for_each(|name| move_legacy_entry(directory, &directory.join(name)))
-}
-
-fn move_legacy_entry(directory: &Path, legacy: &Path) -> Result<()> {
-    match fs::symlink_metadata(legacy) {
+    let legacy = directory.join("voicebuddy.desktop");
+    match fs::symlink_metadata(&legacy) {
         Ok(metadata) if metadata.is_file() => {}
         Ok(_) => return Ok(()),
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
@@ -125,16 +113,16 @@ fn move_legacy_entry(directory: &Path, legacy: &Path) -> Result<()> {
             return Err(error).wrap_err_with(|| format!("could not read {}", legacy.display()));
         }
     }
-    let old = fs::read_to_string(legacy)
+    let old = fs::read_to_string(&legacy)
         .wrap_err_with(|| format!("could not read {}", legacy.display()))?;
     if !old.lines().any(|line| line.trim() == MANAGED_MARK) {
         return Ok(());
     }
     let entry = directory.join(format!("{}.desktop", crate::linux::portal::APP_ID));
     if fs::symlink_metadata(&entry).is_ok() {
-        fs::remove_file(legacy)
+        fs::remove_file(&legacy)
     } else {
-        fs::rename(legacy, &entry)
+        fs::rename(&legacy, &entry)
     }
     .wrap_err_with(|| format!("could not move {}", legacy.display()))
 }

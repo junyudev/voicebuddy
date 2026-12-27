@@ -44,59 +44,6 @@ fn folder_name(test_build: bool) -> &'static str {
     }
 }
 
-// Run before creating any folders, including Windows' local logs. Explicit
-// support overrides and read-only CLI commands never move the default data.
-fn adopt_superhex() -> Result<Vec<PathBuf>> {
-    let mut adopted = Vec::new();
-    let mut roots = Vec::new();
-    if let Some(home) = home_dir() {
-        roots.push(user_config_dir_in(&home, is_macos_test_build()));
-    }
-    if std::env::var_os("HEX_APPLICATION_SUPPORT_DIR").is_none() {
-        roots.push(support_dir()?);
-        roots.extend(local_support_dir());
-    }
-    for root in roots {
-        if adopt_folder(&root)? {
-            adopted.push(root);
-        }
-    }
-    Ok(adopted)
-}
-
-fn adopt_folder(root: &Path) -> std::io::Result<bool> {
-    let old = root.with_file_name(if root.ends_with("voicebuddy-test") {
-        "superhex-test"
-    } else {
-        "superhex"
-    });
-    if !old.is_dir() || old.is_symlink() {
-        return Ok(false);
-    }
-    let Ok(existing) = root.symlink_metadata() else {
-        fs::rename(old, root)?;
-        return Ok(true);
-    };
-    // VoiceBuddy's own folder wins once it has settings. Before that, only
-    // incidental writes made it (a lock, a log, an empty workspace), so it
-    // takes the entries of Superhex's it lacks, never replacing one.
-    if !existing.is_dir() || root.join("settings.json").exists() {
-        return Ok(false);
-    }
-    let mut moved = false;
-    for entry in fs::read_dir(&old)? {
-        let entry = entry?;
-        let target = root.join(entry.file_name());
-        if target.symlink_metadata().is_err() {
-            fs::rename(entry.path(), target)?;
-            moved = true;
-        }
-    }
-    // Only an emptied folder goes; anything left behind stays where it was.
-    let _ = fs::remove_dir(&old);
-    Ok(moved)
-}
-
 pub fn logs_dir() -> Result<PathBuf> {
     static LOGS: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
     machine_local(&LOGS, "logs")
@@ -202,7 +149,6 @@ fn tighten(path: &Path, mode: u32) {
 /// bounded (`desktop::log_trim`), and routes Ctrl-C to `shutdown`. Returns the
 /// logs directory.
 pub fn init_process_logging(shutdown: &'static AtomicBool) -> Result<PathBuf> {
-    let adopted = adopt_superhex()?;
     let log_dir = logs_dir()?;
     create_private_dir(&log_dir)?;
     let process_log = open_private_append(&log_dir.join("process.log"))?;
@@ -212,9 +158,6 @@ pub fn init_process_logging(shutdown: &'static AtomicBool) -> Result<PathBuf> {
         .with_env_filter(filter)
         .with_writer(std::io::stderr.and(Mutex::new(process_log)))
         .init();
-    for path in adopted {
-        tracing::info!(path = %path.display(), "moved Superhex folder to VoiceBuddy");
-    }
     log_panics();
     crate::desktop::log_trim::start(&log_dir);
     ctrlc::set_handler(|| shutdown.store(true, Ordering::Relaxed))?;
@@ -372,46 +315,6 @@ fn user_config_dir_in(home: &std::path::Path, test_build: bool) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn adopts_a_superhex_folder_into_an_absent_or_unused_root() {
-        let base = std::env::temp_dir().join(format!("voicebuddy-adopt-{}", std::process::id()));
-        let dest = base.join("voicebuddy");
-        let old = base.join("superhex");
-        fs::create_dir_all(base.join("hex")).unwrap();
-        assert!(!adopt_folder(&dest).unwrap());
-        fs::create_dir_all(&old).unwrap();
-        fs::write(old.join("voice-buddy.json"), "saved").unwrap();
-        assert!(!adopt_folder(&base.join("voicebuddy-test")).unwrap());
-        assert!(adopt_folder(&dest).unwrap());
-        assert_eq!(fs::read(dest.join("voice-buddy.json")).unwrap(), b"saved");
-        assert!(!old.exists());
-
-        // A root VoiceBuddy has used keeps its own data.
-        fs::write(dest.join("settings.json"), "{}").unwrap();
-        fs::create_dir(&old).unwrap();
-        fs::write(old.join("history.json"), "old").unwrap();
-        assert!(!adopt_folder(&dest).unwrap());
-        assert!(old.join("history.json").exists() && base.join("hex").exists());
-        fs::remove_dir_all(&dest).unwrap();
-
-        // One only incidental writes made takes what it lacks.
-        fs::create_dir_all(dest.join("opencode")).unwrap();
-        fs::write(dest.join("history.json"), "new").unwrap();
-        fs::write(old.join("settings.json"), "{\"saved\":1}").unwrap();
-        assert!(adopt_folder(&dest).unwrap());
-        assert_eq!(
-            fs::read(dest.join("settings.json")).unwrap(),
-            br#"{"saved":1}"#
-        );
-        assert_eq!(fs::read(dest.join("history.json")).unwrap(), b"new");
-        assert_eq!(fs::read(old.join("history.json")).unwrap(), b"old");
-
-        fs::create_dir_all(base.join(".config/superhex-test")).unwrap();
-        assert!(adopt_folder(&user_config_dir_in(&base, true)).unwrap());
-        assert!(base.join(".config/voicebuddy-test").is_dir());
-        fs::remove_dir_all(base).unwrap();
-    }
 
     #[test]
     fn an_older_roaming_folder_moves_to_the_local_one_once() {

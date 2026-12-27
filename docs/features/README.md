@@ -1,7 +1,7 @@
 # VoiceBuddy feature map
 
-[Identity and installation](branding.md) covers building, upgrading from
-Superhex, app and CLI names, permissions, and where VoiceBuddy stores data.
+[Identity and installation](branding.md) covers building, app and CLI names,
+permissions, and where VoiceBuddy stores data.
 [Releasing](release.md) covers the version, the download site, updates and
 publishing for each platform.
 

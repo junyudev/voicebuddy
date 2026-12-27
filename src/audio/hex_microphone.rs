@@ -34,17 +34,13 @@ pub fn is_hex_virtual_device_name(name: &str) -> bool {
     let trimmed = name.trim();
     trimmed.eq_ignore_ascii_case(HEX_MICROPHONE_NAME)
         || trimmed.eq_ignore_ascii_case(HEX_MICROPHONE_SINK_NAME)
-        || [
-            "voicebuddy microphone",
-            "superhex microphone",
-            "hex microphone",
-        ]
-        .iter()
-        .any(|prefix| {
-            trimmed
-                .get(..prefix.len())
-                .is_some_and(|s| s.eq_ignore_ascii_case(prefix))
-        })
+        || ["voicebuddy microphone", "hex microphone"]
+            .iter()
+            .any(|prefix| {
+                trimmed
+                    .get(..prefix.len())
+                    .is_some_and(|s| s.eq_ignore_ascii_case(prefix))
+            })
 }
 
 /// Lock-free single-producer single-consumer ring buffer for real-time audio handoff.
@@ -1695,7 +1691,6 @@ mod tests {
             "VoiceBuddy Microphone (Internal Sink)"
         ));
         assert!(is_hex_virtual_device_name("voicebuddy microphone"));
-        assert!(is_hex_virtual_device_name("Superhex Microphone"));
         assert!(is_hex_virtual_device_name("Hex Microphone"));
         assert!(!is_hex_virtual_device_name("MacBook Pro Microphone"));
         assert!(!is_hex_virtual_device_name("Shure MV7"));
