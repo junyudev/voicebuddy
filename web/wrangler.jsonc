@@ -2,6 +2,8 @@
 {
   "name": "voicebuddy-web",
   "main": "worker.js",
+  // public/app.js is bundled from src/ on every deploy.
+  "build": { "command": "bun install --frozen-lockfile && bun run build" },
   "compatibility_date": "2026-10-01",
   "workers_dev": false,
   "preview_urls": false,

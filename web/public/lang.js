@@ -11,6 +11,8 @@
   };
   const apply = (lang) => {
     root.lang = lang === "zh" ? "zh-CN" : "en";
+    const title = document.querySelector("title[data-zh]");
+    if (title) document.title = title.dataset[lang === "zh" ? "zh" : "en"];
   };
   const linked = new URLSearchParams(location.search).get("lang");
   const preferred = (navigator.languages && navigator.languages[0]) || navigator.language || "";

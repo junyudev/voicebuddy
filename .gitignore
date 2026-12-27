@@ -21,3 +21,6 @@ __pycache__/
 /.render
 /captures
 /ios/scripts/.build-german-capitals/
+/web/public/app.js
+/web/public/zh.html
+/web/public/en.html
