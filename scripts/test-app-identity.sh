@@ -27,10 +27,8 @@ expect_rejection() {
   printf '%s\n' "$output" | grep -Fq "$1"
 }
 
-for foreign in anomaly.hex io.github.junyudev.superhex; do
-  /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $foreign" "$plist"
-  expect_rejection 'wrong bundle identifier'
-done
+/usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier anomaly.hex' "$plist"
+expect_rejection 'wrong bundle identifier'
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier com.kitlangton.Hex' "$plist"
 expect_rejection 'wrong bundle identifier'
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier com.kitlangton.hex.agent' "$plist"

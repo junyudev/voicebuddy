@@ -1436,7 +1436,7 @@ mod tests {
         for bundle_id in [
             "app.jyu.voicebuddy",
             "app.jyu.voicebuddy.test",
-            "IO.GITHUB.JUNYUDEV.VOICEBUDDY",
+            "APP.JYU.VOICEBUDDY",
         ] {
             assert!(is_hex_bundle(bundle_id), "{bundle_id}");
         }

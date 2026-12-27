@@ -2,7 +2,7 @@
 
 Keep the brand commit on top of the fork's feature commit when rebasing onto
 `anomalyco/hex`. The feature commit owns speech and shortcut behavior. This
-layer owns the installed identity, presentation and migration. Identifiers
+layer owns the installed identity and presentation. Identifiers
 follow the product domain `voicebuddy.jyu.app` as `app.jyu.voicebuddy`.
 
 ## iPhone
@@ -29,7 +29,7 @@ Hex's inbox.
 ## Install and update
 
 ```ts
-Install VoiceBuddy                              // setup.superhex-source
+Install VoiceBuddy                              // setup.source
 ├── scripts/install-app.sh or scripts/install-linux.sh
 │   ├── Clone https://github.com/junyudev/voicebuddy.git at remote HEAD
 │   └── --local builds the current checkout
@@ -37,9 +37,6 @@ Install VoiceBuddy                              // setup.superhex-source
 │   ├── Sign with a local Developer ID when available, otherwise ad hoc;
 │   │   no secure timestamp, so it installs offline
 │   ├── Stage, verify, replace /Applications/VoiceBuddy.app and register
-│   ├── Replace VoiceBuddy.app installed as io.github.junyudev.voicebuddy;
-│   │   macOS asks for its permissions again
-│   ├── Quit and trash Superhex.app only for io.github.junyudev.superhex
 │   └── Open VoiceBuddy unless --no-open was passed
 ├── Linux → ~/.local/bin/voicebuddy and the desktop launcher
 └── Run again to update → local build, commit shown, updates off
@@ -56,10 +53,10 @@ Both installers support piping into Bash. The Linux source installer keeps
 versions in `~/.local/lib/voicebuddy`, separate from user data. It leaves
 launch and autostart to the user.
 
-## Launch and migrate
+## Launch and data
 
 ```ts
-Open VoiceBuddy                                 // maintain.superhex-identity
+Open VoiceBuddy                                 // maintain.identity
 ├── VoiceBuddy.app → voicebuddy → app.jyu.voicebuddy
 │   ├── Managed preferences use the bundle ID
 │   ├── Service helper → .service, capture helper → .scrawl-helper
@@ -75,17 +72,10 @@ Open VoiceBuddy                                 // maintain.superhex-identity
     └── Config → ~/.config/voicebuddy/hex.config.ts
 ```
 
-Before opening logs, [app paths](../../src/app_paths.rs) moves each matching
-`superhex` or `superhex-test` directory into place when its destination is
-absent. A destination without `settings.json` (only a lock, a log or an
-empty workspace made it) takes the entries it lacks instead, never replacing
-one; a destination with settings is left alone. This retains settings,
-models, history, and `voice-buddy.json`. The config folder follows the same
-rule independently. Windows Setup handles
-the roaming root before creating the installation directory. There is no
-merge, import, permission reset, forced quit or updater handoff from upstream
-Hex. The [permission check](../../src/desktop/onboarding.rs) reopens setup
-when the new identity needs grants.
+[App paths](../../src/app_paths.rs) derives every folder. There is no merge,
+import, permission reset, forced quit or updater handoff from upstream Hex.
+The [permission check](../../src/desktop/onboarding.rs) reopens setup when
+the identity needs grants.
 
 ## Presentation
 
@@ -118,7 +108,7 @@ menu-bar templates. Sizes of 32 px and below drop the waves. It needs
 
 Run `scripts/test-app-identity.sh` for macOS bundle guards and
 `scripts/check app_paths brand:: i18n deep_link onboarding control::cli accessibility_tests`
-for adoption, copy, links, permissions and window semantics. On Linux also
+for paths, copy, links, permissions and window semantics. On Linux also
 run `scripts/check linux::icons linux::portal`. These checks do not exercise
 live permission prompts, microphone capture, the user’s installed app or
 cross-app pasting.
