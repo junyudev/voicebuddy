@@ -397,25 +397,23 @@ pub(super) fn use_section(ui: &Ui, p: Paint) -> El {
     let use_for = &ui.settings.remote_transcription.use_for;
     let dictation_on = use_for.dictation;
     let show_screenshot = dictation_on && matches!(super::effective_caps(ui), Some((_, true)));
-    let mut dictation_group =
-        rune::col()
-            .key("remote-dictation-group")
-            .min_w(0.0)
-            .child(controls::toggle_row(
-                p,
-                "remote-use-dictation",
-                tr("Dictation"),
-                Some(tr(
-                    "Use this remote model for dictation. Turn off to use your local model.",
-                )),
-                dictation_on,
-                |ui| {
-                    ui.update(|settings| {
-                        settings.remote_transcription.use_for.dictation =
-                            !settings.remote_transcription.use_for.dictation;
-                    });
-                },
-            ));
+    let mut dictation_group = rune::col().key("remote-dictation-group").min_w(0.0).child(
+        controls::toggle_row(
+            p,
+            "remote-use-dictation",
+            tr("Dictation"),
+            Some(tr(
+                "Use this remote model for dictation. Turn off to return to your Speech setting.",
+            )),
+            dictation_on,
+            |ui| {
+                ui.update(|settings| {
+                    settings.remote_transcription.use_for.dictation =
+                        !settings.remote_transcription.use_for.dictation;
+                });
+            },
+        ),
+    );
     if show_screenshot {
         dictation_group = dictation_group.children(screenshot_rows(ui, p));
     }

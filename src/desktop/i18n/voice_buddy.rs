@@ -3,6 +3,7 @@
 
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
+    ("Use this remote model for dictation. Turn off to return to your Speech setting.", ["Używaj tego zdalnego modelu do dyktowania. Wyłącz, aby wrócić do ustawienia Mowa.", "使用此远程模型听写。关闭后恢复原先的语音设置。", "このリモートモデルで音声入力します。オフにすると元の音声設定に戻ります。", "Dieses Remote-Modell zum Diktieren verwenden. Ausschalten, um zur Einstellung unter „Sprache“ zurückzukehren.", "Usa este modelo remoto para dictar. Desactívalo para volver a tu ajuste de Voz.", "Використовувати цю віддалену модель для диктування. Вимкніть, щоб повернутися до налаштування мовлення."]),
     ("Enhanced dictation", ["Dyktowanie rozszerzone", "增强听写", "拡張音声入力", "Erweitertes Diktat", "Dictado mejorado", "Розширене диктування"]),
     ("Double-tap or hold", ["Naciśnij dwa razy lub przytrzymaj", "双击或长按", "ダブルタップまたは長押し", "Doppeltippen oder halten", "Doble toque o pulsación larga", "Два натискання або утримання"]),
     ("Double-tap to start", ["Naciśnij dwa razy, aby zacząć", "双击开始", "ダブルタップで開始", "Doppeltippen zum Starten", "Doble toque para iniciar", "Двічі натисніть для початку"]),
@@ -113,6 +114,7 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
 
 #[rustfmt::skip]
 pub(super) const FRENCH: &[(&str, &str)] = &[
+    ("Use this remote model for dictation. Turn off to return to your Speech setting.", "Utiliser ce modèle distant pour la dictée. Désactivez cette option pour rétablir votre réglage de voix."),
     ("Enhanced dictation", "Dictée améliorée"),
     ("Double-tap or hold", "Double appui ou appui long"),
     ("Double-tap to start", "Double appui pour démarrer"),
@@ -223,6 +225,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const PORTUGUESE: &[(&str, &str)] = &[
+    ("Use this remote model for dictation. Turn off to return to your Speech setting.", "Use este modelo remoto para ditar. Desative para voltar à sua configuração de voz."),
     ("Enhanced dictation", "Ditado aprimorado"),
     ("Double-tap or hold", "Toque duplo ou longo"),
     ("Double-tap to start", "Toque duplo para iniciar"),
@@ -333,6 +336,7 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const RUSSIAN: &[(&str, &str)] = &[
+    ("Use this remote model for dictation. Turn off to return to your Speech setting.", "Использовать эту удалённую модель для диктовки. Выключите, чтобы вернуться к прежней настройке речи."),
     ("Enhanced dictation", "Расширенная диктовка"),
     ("Double-tap or hold", "Двойное нажатие или удержание"),
     ("Double-tap to start", "Двойное нажатие для начала"),
@@ -443,6 +447,7 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const HUNGARIAN: &[(&str, &str)] = &[
+    ("Use this remote model for dictation. Turn off to return to your Speech setting.", "Diktálás ezzel a távoli modellel. Kikapcsoláskor visszaáll a korábbi beszédbeállítás."),
     ("Enhanced dictation", "Bővített diktálás"),
     ("Double-tap or hold", "Dupla vagy hosszú nyomás"),
     ("Double-tap to start", "Dupla nyomás az indításhoz"),
@@ -553,6 +558,7 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const TURKISH: &[(&str, &str)] = &[
+    ("Use this remote model for dictation. Turn off to return to your Speech setting.", "Dikte için bu uzak modeli kullan. Önceki konuşma ayarına dönmek için kapat."),
     ("Enhanced dictation", "Gelişmiş dikte"),
     ("Double-tap or hold", "Çift dokun veya basılı tut"),
     ("Double-tap to start", "Başlatmak için çift dokun"),
@@ -663,6 +669,7 @@ pub(super) const TURKISH: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const ITALIAN: &[(&str, &str)] = &[
+    ("Use this remote model for dictation. Turn off to return to your Speech setting.", "Usa questo modello remoto per dettare. Disattiva per tornare alla tua impostazione Voce."),
     ("Enhanced dictation", "Dettatura avanzata"),
     ("Double-tap or hold", "Doppio tocco o pressione prolungata"),
     ("Double-tap to start", "Tocca due volte per iniziare"),
@@ -773,6 +780,7 @@ pub(super) const ITALIAN: &[(&str, &str)] = &[
 
 #[rustfmt::skip]
 pub(super) const DUTCH: &[(&str, &str)] = &[
+    ("Use this remote model for dictation. Turn off to return to your Speech setting.", "Gebruik dit externe model voor dictatie. Schakel dit uit om terug te keren naar je spraakinstelling."),
     ("Enhanced dictation", "Uitgebreide dictatie"),
     ("Double-tap or hold", "Dubbeltikken of ingedrukt houden"),
     ("Double-tap to start", "Dubbeltik om te starten"),
