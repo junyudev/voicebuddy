@@ -67,11 +67,9 @@ for ((attempt = 0; attempt < 100; attempt++)); do
   sleep 0.05
 done
 pactl info >/dev/null
-cc "$root/tests/fixtures/wayland-paste-target.c" $(pkg-config --cflags --libs gtk+-3.0) -o "$work/target"
-"$work/target" "$work/pasted.txt" >"$work/target.log" 2>&1 &
-target=$!
-window=$(xdotool search --sync --name '^Hex Wayland Test$' | head -n 1)
-xdotool windowfocus --sync "$window"
+gtk_flags=$(pkg-config --cflags --libs gtk+-3.0)
+read -r -a gtk_args <<< "$gtk_flags"
+cc "$root/tests/fixtures/wayland-paste-target.c" "${gtk_args[@]}" -o "$work/target"
 "$binary" service >"$work/listener.log" 2>&1 &
 listener=$!
 echo 'Waiting for the model and virtual microphone...'
@@ -86,16 +84,29 @@ grep -q 'VoiceBuddy dictation is ready' "$work/listener.log"
 "$binary" app >"$work/app.log" 2>&1
 xdotool search --sync --onlyvisible --all --pid "$listener" --name '^VoiceBuddy$' >/dev/null
 kill -0 "$listener"
+# Open the paste target last. A mapped settings window can still be activating
+# when Xvfb first reports it as visible.
+"$work/target" "$work/pasted.txt" >"$work/target.log" 2>&1 &
+target=$!
+window=$(xdotool search --sync --onlyvisible --pid "$target" --all --name '^Hex Wayland Test$' | head -n 1)
+xdotool windowfocus --sync "$window"
+for ((attempt = 0; attempt < 100; attempt++)); do
+  if [[ -f "$work/pasted.txt.ready" ]]; then break; fi
+  sleep 0.05
+done
+test -f "$work/pasted.txt.ready"
 # Holds the shortcut over the speech, then waits until the target holds
 # `$1` transcripts of it.
 dictate() {
   xdotool windowfocus --sync "$window"
+  test "$(xdotool getwindowfocus)" = "$window"
   echo 'Replaying speech through the held dictation shortcut...'
   xdotool keydown Alt_L keydown space
   sleep 0.5
   paplay --device=hex-fixture "$audio"
   sleep 0.5
   xdotool keyup space keyup Alt_L
+  test "$(xdotool getwindowfocus)" = "$window"
   echo 'Waiting for transcribed text in the focused GTK target...'
   for ((attempt = 0; attempt < 1800; attempt++)); do
     kill -0 "$listener"
