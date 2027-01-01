@@ -55,18 +55,18 @@ if [[ "${1:-}" == --inside ]]; then
     sleep 0.05
   done
   "$HEX_WAYLAND_APP_BINARY" status >/dev/null
-  # A second launch forwards Activate to the running Hex and exits; the
+  # A second launch forwards Activate to the running VoiceBuddy and exits; the
   # window opens in the service's own process.
   open_window() {
     "$HEX_WAYLAND_APP_BINARY" app >>"$HEX_WAYLAND_APP_LOG" 2>&1
     for ((attempt = 0; attempt < 200; attempt++)); do
       kill -0 "$service"
-      if swaymsg -t get_tree -r | grep '"name": "Hex"' >/dev/null; then break; fi
+      if swaymsg -t get_tree -r | grep -F '"name": "VoiceBuddy"' >/dev/null; then break; fi
       sleep 0.05
     done
-    swaymsg -t get_tree -r | grep '"name": "Hex"' >/dev/null
+    swaymsg -t get_tree -r | grep -F '"name": "VoiceBuddy"' >/dev/null
     swaymsg -t get_tree -r | grep "\"pid\": $service," >/dev/null
-    swaymsg -t get_tree -r | grep '"app_id": "anomaly.hex"' >/dev/null
+    swaymsg -t get_tree -r | grep -F '"app_id": "app.jyu.voicebuddy"' >/dev/null
   }
   open_window
   # Keep the window connected while the paste helper creates a virtual keyboard.
@@ -92,14 +92,14 @@ if [[ "${1:-}" == --inside ]]; then
   wait "$target" 2>/dev/null || true
   target=
 
-  # Closing the window keeps Hex; a later launch opens it again.
-  swaymsg '[app_id="anomaly.hex"] kill' >/dev/null
+  # Closing the window keeps VoiceBuddy running; a later launch opens it again.
+  swaymsg '[app_id="^app\.jyu\.voicebuddy$"] kill' >/dev/null
   for ((attempt = 0; attempt < 100; attempt++)); do
-    if ! swaymsg -t get_tree -r | grep '"name": "Hex"' >/dev/null; then break; fi
+    if ! swaymsg -t get_tree -r | grep -F '"name": "VoiceBuddy"' >/dev/null; then break; fi
     sleep 0.05
   done
-  if swaymsg -t get_tree -r | grep '"name": "Hex"' >/dev/null; then
-    echo "The Hex window did not close." >&2
+  if swaymsg -t get_tree -r | grep -F '"name": "VoiceBuddy"' >/dev/null; then
+    echo "The VoiceBuddy window did not close." >&2
     exit 1
   fi
   sleep 0.5
